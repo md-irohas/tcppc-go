@@ -1,0 +1,70 @@
+name: Tests
+
+on:
+  push:
+    branches:
+      - master
+    paths-ignore:
+      - '**/*.md'
+  pull_request:
+    branches:
+      - master
+  schedule:
+    # 12:00 (JST) every Sunday
+    - cron: '0 3 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Cancel in-progress runs for the same branch or pull request.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    strategy:
+      matrix:
+        # NOTE: Go supports the two most recent major releases.
+        # https://go.dev/doc/devel/release#policy
+        go-version: ["1.26.x", "1.27.x"]
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Set up Go ${{ matrix.go-version }}
+      uses: actions/setup-go@v7
+      with:
+        go-version: ${{ matrix.go-version }}
+
+    - name: Install dependencies
+      run: |
+        go mod download
+
+    # NOTE: install the binary only; linting runs via `make format` / `make lint`.
+    # https://golangci-lint.run/docs/welcome/install/#binaries
+    - name: Install golangci-lint
+      run: |
+        curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/HEAD/install.sh \
+          | sh -s -- -b $(go env GOPATH)/bin
+        echo "$(go env GOPATH)/bin" >> $GITHUB_PATH
+
+    - name: Build and check version and help
+      run: make show-usage
+
+    - name: Check formatting
+      run: make format
+
+    - name: Lint
+      run: make lint
+
+    - name: Vet
+      run: make vet
+
+    - name: Run tests
+      run: make test
