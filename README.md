@@ -25,17 +25,16 @@ See [release](https://github.com/md-irohas/tcppc-go/releases) page.
 
 ### Compile from source
 
-`tcppc` is written in Go. So, if you want to build its binary, you need to
-prepare the development environment for Go.
-
-If you are ready for building Go, type the following commands.
+To build a Linux binary, use Make and a Go version that meets the minimum
+specified in [go.mod](go.mod).
 
 ```sh
-$ go get github.com/md-irohas/tcppc-go
+$ git clone git@github.com:md-irohas/tcppc-go.git
+$ cd tcppc-go
+$ make build
 ```
 
-Note that the version of go compiler must be 1.11.0 or newer to enable timeout
-of connection.
+The build produces `dist/tcppc-go`.
 
 
 ## Usage
@@ -350,7 +349,7 @@ You might be able to use `nc` or `socat` instead.
 
 ## License
 
-MIT License ([link](https://opensource.org/licenses/MIT)).
+[MIT License](LICENSE).
 
 
 ## Contact
