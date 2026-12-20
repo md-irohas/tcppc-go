@@ -4,11 +4,13 @@ on:
   push:
     branches:
       - master
+      - develop
     paths-ignore:
       - '**/*.md'
   pull_request:
     branches:
       - master
+      - develop
   schedule:
     # 12:00 (JST) every Sunday
     - cron: '0 3 * * 0'

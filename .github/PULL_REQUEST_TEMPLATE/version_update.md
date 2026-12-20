@@ -30,7 +30,7 @@ vX.Y.Z
     - [ ] Run `make tidy` to update go.mod and go.sum if dependencies changed
     - [ ] Record the changes in CHANGELOG.md if present
 
-Merge into `master` using "Create a merge commit".
+Merge `develop` into `master` using "Create a merge commit".
 
 After merging, create and push the tag on the target branch.
 
