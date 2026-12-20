@@ -1,0 +1,32 @@
+# Description: Dependabot configuration for GitHub Actions and Go modules.
+
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    target-branch: "master"
+    labels: ["dependencies"]
+    commit-message:
+      prefix: "ci"
+    groups:
+      # Group all GitHub Actions updates into a single pull request.
+      github-actions:
+        patterns: ["*"]
+
+  - package-ecosystem: "gomod"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    target-branch: "master"
+    labels: ["dependencies"]
+    commit-message:
+      prefix: "build"
+    # Skip Go module releases published within the last 7 days.
+    cooldown:
+      default-days: 7
+    groups:
+      # Group all Go module updates into a single pull request.
+      go-modules:
+        patterns: ["*"]
