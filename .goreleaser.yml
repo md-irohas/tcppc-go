@@ -9,7 +9,7 @@ builds:
     goos: [linux]
     goarch: [amd64]
     ldflags:
-      - -s -w
+      - -s -w -X main.version={{ .Version }}
 
 archives:
   - formats: [binary]

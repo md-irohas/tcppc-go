@@ -1,6 +1,9 @@
 # Build for Linux even when running make on macOS.
 export GOOS := linux
 
+VERSION := $(shell git describe --tags --always --dirty)
+LDFLAGS := -ldflags "-s -w -X main.version=$(VERSION)"
+
 .PHONY: all install install-dev build format format-fix lint lint-fix vet show-usage tidy test clean
 all: build
 
@@ -12,7 +15,7 @@ install-dev: install
 		echo "Install golangci-lint from https://golangci-lint.run/docs/welcome/install/"
 
 build:
-	go build -o dist/tcppc-go .
+	go build $(LDFLAGS) -o dist/tcppc-go .
 
 format:
 	golangci-lint fmt --diff

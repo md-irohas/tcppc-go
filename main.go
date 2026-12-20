@@ -10,13 +10,29 @@ import (
 	"os"
 	"os/signal"
 	"runtime"
+	"runtime/debug"
+	"strings"
 	"syscall"
 	"time"
 )
 
-const (
-	Version = "0.4.0"
-)
+// version is injected at build time via -ldflags "-X main.version=X.Y.Z".
+// See Makefile and .goreleaser.yml.
+var version = ""
+
+// getVersion omits the tag prefix so all build methods display the same release number.
+// It prefers the value injected via ldflags, and falls back to the module
+// version embedded by the Go toolchain (e.g. `go install pkg@version`, or
+// `go build` with Go 1.24+ in a tagged VCS checkout).
+func getVersion() string {
+	if version != "" {
+		return strings.TrimPrefix(version, "v")
+	}
+	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" {
+		return strings.TrimPrefix(info.Main.Version, "v")
+	}
+	return "unknown"
+}
 
 var (
 	host             = flag.String("H", "0.0.0.0", "hostname to listen on.")
@@ -39,7 +55,7 @@ var (
 func main() {
 	flag.Parse()
 	if *showVersion {
-		fmt.Println(Version)
+		fmt.Println(getVersion())
 		return
 	}
 
