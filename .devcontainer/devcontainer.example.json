@@ -1,0 +1,64 @@
+// Format details: https://aka.ms/devcontainer.json
+{
+	"name": "tcppc-go",
+	"image": "mcr.microsoft.com/devcontainers/go:1",
+
+	// Features: https://containers.dev/features
+	"features": {
+		// zsh, git, curl, wget, lsof, etc.
+		"ghcr.io/devcontainers/features/common-utils:2": {
+			"configureZshAsDefaultShell": true
+		}
+	},
+
+	"containerEnv": {
+		"LANG": "C.UTF-8",
+		"LC_ALL": "C.UTF-8",
+
+		// Package cache directories
+		"GOMODCACHE": "/mnt/data/cache/go/mod",
+		"GOCACHE": "/mnt/data/cache/go/build",
+		"GOLANGCI_LINT_CACHE": "/mnt/data/cache/golangci-lint"
+	},
+
+	"mounts": [
+		"source=tcppc-go-cache,target=/mnt/data,type=volume"
+	],
+
+	// Commands to run when the container is created
+	// - onCreateCommand => environment setup that does not depend on the repository contents
+	// - postCreateCommand => setup that depends on the repository contents or is user/project-specific
+	"onCreateCommand": {
+		// Package installation
+		// NOTE: golangci-lint is installed as a binary. https://golangci-lint.run/docs/welcome/install/
+		"install-apt-packages": "sudo apt update && sudo apt install -y netcat-openbsd",
+		"install-golangci-lint": "curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/HEAD/install.sh | sh -s -- -b $(go env GOPATH)/bin",
+		// Setup persistent Go and golangci-lint caches
+		// NOTE: The named volume is created root-owned.
+		"setup-package-dirs": "sudo chown $(id -u):$(id -g) /mnt/data && mkdir -p /mnt/data/cache/go/mod /mnt/data/cache/go/build /mnt/data/cache/golangci-lint"
+	},
+	"postCreateCommand": {
+		"download-go-modules": "go mod download",
+		// Workaround: on macOS (Lima/vz), virtiofs reports the owner as the accessing user, and the cached
+		// owner seen by another user (e.g., root) causes git's "dubious ownership" error intermittently.
+		"git-safe-directory": "git config --global --add safe.directory ${containerWorkspaceFolder}"
+	},
+
+	"customizations": {
+		"vscode": {
+			"extensions": [
+				// Go
+				"golang.go"
+			],
+			"settings": {
+				"go.lintTool": "golangci-lint-v2",
+				"go.lintFlags": ["--path-mode=abs"],
+				"go.formatTool": "custom",
+				"go.alternateTools": {
+					"customFormatter": "golangci-lint-v2"
+				},
+				"go.formatFlags": ["fmt", "--stdin"]
+			}
+		}
+	}
+}

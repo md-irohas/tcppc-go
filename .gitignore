@@ -1,0 +1,30 @@
+# Editor and personal DevContainer settings
+.vscode/
+*.swp
+.DS_Store
+/.devcontainer/devcontainer.json
+/.devcontainer/devcontainer-lock.json
+
+# Patch artifacts
+*.rej
+
+# Build and coverage
+/dist/
+/tcppc-go
+coverage.out
+coverage.html
+
+# Go workspace
+go.work
+go.work.sum
+
+# Local configuration and TLS files
+/tcppc.toml
+/tcppc.service
+/server.key
+/server.csr
+/server.crt
+
+# Logs and session data
+/log/
+/data/tcppc-*.jsonl
