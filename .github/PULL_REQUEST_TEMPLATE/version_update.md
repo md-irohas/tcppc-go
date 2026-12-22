@@ -45,7 +45,7 @@ $ git push origin vX.Y.Z
 <!--
 **Notes**
 
-- The Git tag `vX.Y.Z` is the single source of truth for the release version `X.Y.Z`.
+- The Git tag `vX.Y.Z` is the single source of truth for the release version `X.Y.Z`. Do not hardcode it in the source code.
 - Do not use release candidates.
 
 **Release workflow**

@@ -1,5 +1,8 @@
 # tcppc
 
+[![Build and Release](https://github.com/md-irohas/tcppc-go/actions/workflows/release.yml/badge.svg)](https://github.com/md-irohas/tcppc-go/actions/workflows/release.yml)
+[![Tests](https://github.com/md-irohas/tcppc-go/actions/workflows/test.yml/badge.svg)](https://github.com/md-irohas/tcppc-go/actions/workflows/test.yml)
+
 `tcppc` is a simple honeypot program to capture TCP/TLS/UDP payloads. This
 program listens on the given IP address and the given port, establishes
 connections from external hosts, and continues to receive packets until the
@@ -345,6 +348,12 @@ The following shows the data example with some comments.
 ## Alternatives
 
 You might be able to use `nc` or `socat` instead.
+
+
+## Links
+
+- Repository: https://github.com/md-irohas/tcppc-go
+- Issues: https://github.com/md-irohas/tcppc-go/issues
 
 
 ## License
