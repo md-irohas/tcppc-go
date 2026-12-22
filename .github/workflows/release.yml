@@ -1,3 +1,4 @@
+# The Git tag vX.Y.Z is the single source of truth for the release version X.Y.Z.
 name: Build and Release
 
 on:
@@ -27,6 +28,8 @@ jobs:
       with:
         go-version: "1.27.x"
 
+    # NOTE: GoReleaser builds the binaries with the version taken from the
+    # git tag (see .goreleaser.yml).
     - name: Release binaries
       uses: goreleaser/goreleaser-action@v7
       with:

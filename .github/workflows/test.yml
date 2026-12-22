@@ -5,12 +5,14 @@ on:
     branches:
       - master
       - develop
+      - release/v*
     paths-ignore:
       - '**/*.md'
   pull_request:
     branches:
       - master
       - develop
+      - release/v*
   schedule:
     # 12:00 (JST) every Sunday
     - cron: '0 3 * * 0'
@@ -56,17 +58,22 @@ jobs:
           | sh -s -- -b $(go env GOPATH)/bin
         echo "$(go env GOPATH)/bin" >> $GITHUB_PATH
 
-    - name: Build and check version and help
-      run: make show-usage
+    - name: Check formatting with golangci-lint
+      run: |
+        make format
 
-    - name: Check formatting
-      run: make format
+    - name: Lint with golangci-lint
+      run: |
+        make lint
 
-    - name: Lint
-      run: make lint
+    - name: Check with go vet
+      run: |
+        make vet
 
-    - name: Vet
-      run: make vet
+    - name: Show help/version and exit
+      run: |
+        make show-usage
 
-    - name: Run tests
-      run: make test
+    - name: Test with go test
+      run: |
+        make test
