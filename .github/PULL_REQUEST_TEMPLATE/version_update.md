@@ -28,7 +28,7 @@ vX.Y.Z
     - [ ] Is the target branch correct and free of merge conflicts?
 - [ ] Prepare the release
     - [ ] Run `make tidy` to update go.mod and go.sum if dependencies changed
-    - [ ] Record the changes in CHANGELOG.md if present
+    - [ ] Record the changes in CHANGELOG.md
 
 Merge `develop` into `master` using "Create a merge commit".
 

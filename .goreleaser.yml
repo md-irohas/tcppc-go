@@ -21,10 +21,10 @@ checksum:
 changelog:
   groups:
     - title: "Features"
-      regexp: "^.*feat[(\\w)]*:+.*$"
+      regexp: '^.*?feat(\([\w-]+\))?!?:.+$'
       order: 0
     - title: "Bug fixes"
-      regexp: "^.*fix[(\\w)]*:+.*$"
+      regexp: '^.*?fix(\([\w-]+\))?!?:.+$'
       order: 1
     - title: Others
       order: 999
@@ -36,4 +36,5 @@ changelog:
 release:
   prerelease: false
   footer: |
+    ## Full Changelog
     https://github.com/md-irohas/tcppc-go/compare/{{ .PreviousTag }}...{{ .Tag }}
