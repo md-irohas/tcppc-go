@@ -4,8 +4,6 @@ import (
 	"crypto/tls"
 	"flag"
 	"fmt"
-	"github.com/md-irohas/tcppc-go/tcppc"
-	"github.com/pelletier/go-toml"
 	"log"
 	"os"
 	"os/signal"
@@ -14,6 +12,9 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/md-irohas/tcppc-go/tcppc"
+	"github.com/pelletier/go-toml"
 )
 
 // version is injected at build time via -ldflags "-X main.version=X.Y.Z".

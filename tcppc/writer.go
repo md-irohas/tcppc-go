@@ -1,12 +1,13 @@
 package tcppc
 
 import (
-	"github.com/jehiah/go-strftime"
 	"log"
 	"os"
 	"path/filepath"
 	"sync"
 	"time"
+
+	"github.com/jehiah/go-strftime"
 )
 
 func fileExists(filename string) bool {
