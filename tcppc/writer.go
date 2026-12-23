@@ -49,11 +49,7 @@ func NewWriter(fileNameFmt string, rotInt, rotOffset int, loc *time.Location) *R
 	}
 
 	go func() {
-		for {
-			if w.closed {
-				break
-			}
-
+		for !w.closed {
 			w.update()
 			time.Sleep(100 * time.Millisecond)
 		}
