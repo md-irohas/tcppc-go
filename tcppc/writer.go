@@ -119,8 +119,17 @@ func (w *RotWriter) Write(data []byte) (n int, err error) {
 
 	w.numSessions += 1
 
-	// Write data to file with '\n'.
-	return w.file.Write(append(data, 0x0a))
+	// Copy into a new buffer because appending '\n' to data directly may
+	// overwrite the caller's backing array. A single write also keeps the
+	// line and its newline together.
+	line := make([]byte, len(data)+1)
+	copy(line, data)
+	line[len(data)] = '\n'
+
+	n, err = w.file.Write(line)
+
+	// io.Writer requires n <= len(data), so do not count the added newline.
+	return min(n, len(data)), err
 }
 
 func (w *RotWriter) Close() error {
