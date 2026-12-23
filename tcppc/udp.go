@@ -37,7 +37,7 @@ func getOrigDst(oob []byte, oobn int) (*net.UDPAddr, error) {
 				}
 
 			default:
-				return nil, errors.New("Unsupported network family.")
+				return nil, errors.New("unsupported network family")
 			}
 		}
 	}
