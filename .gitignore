@@ -5,9 +5,6 @@
 /.devcontainer/devcontainer.json
 /.devcontainer/devcontainer-lock.json
 
-# Patch artifacts
-*.rej
-
 # Build and coverage
 /dist/
 /tcppc-go
