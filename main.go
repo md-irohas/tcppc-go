@@ -100,7 +100,7 @@ func main() {
 		}
 
 		log.SetOutput(f)
-		log.Printf("Open log file: %s\n", logFileName)
+		log.Printf("Open log file: %s\n", *logFileName)
 	}
 
 	// Raise the upper limit of the number of file descriptors to handle many
