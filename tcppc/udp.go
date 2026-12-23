@@ -59,8 +59,11 @@ func HandleUDPSession(src, dst *net.UDPAddr, buf []byte, length int, writer *Rot
 	if writer != nil {
 		outputJson, err := json.Marshal(session)
 		if err == nil {
-			log.Printf("Wrote data: %s", session)
-			writer.Write(outputJson)
+			if _, err := writer.Write(outputJson); err != nil {
+				log.Printf("Failed to write data: %s: %s\n", session, err)
+			} else {
+				log.Printf("Wrote data: %s\n", session)
+			}
 		} else {
 			log.Printf("Failed to encode data as json: %s\n", err)
 		}
@@ -80,13 +83,13 @@ func StartUDPServer(host string, port int, writer *RotWriter) {
 	if err != nil {
 		log.Fatalf("Failed to listen UDP socket: %s\n", err)
 	}
-	defer ln.Close()
+	defer func() { _ = ln.Close() }()
 
 	file, err := ln.File()
 	if err != nil {
 		log.Fatalf("Failed to get a file descriptor of the listener: %s", err)
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	fd := int(file.Fd())
 	if err := syscall.SetsockoptInt(fd, syscall.SOL_IP, syscall.IP_TRANSPARENT, 1); err != nil {

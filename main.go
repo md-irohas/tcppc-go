@@ -158,7 +158,11 @@ func main() {
 		log.Printf("Session data file: %s (Rotate every %d seconds w/ %d seconds offset)\n", *fileNameFmt, *rotInt, *rotOffset)
 
 		writer = tcppc.NewWriter(*fileNameFmt, *rotInt, *rotOffset, loc)
-		defer writer.Close()
+		defer func() {
+			if err := writer.Close(); err != nil {
+				log.Printf("Failed to close the session file: %s\n", err)
+			}
+		}()
 	} else {
 		log.Printf("Session data file: none.\n")
 		log.Printf("!!!CAUTION!!! Session data will not be written to files.\n")

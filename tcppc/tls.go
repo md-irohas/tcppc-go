@@ -10,7 +10,7 @@ import (
 )
 
 func HandleTLSSession(conn *tls.Conn, writer *RotWriter, timeout int) {
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	defer counter.dec()
 	counter.inc()
 
@@ -29,7 +29,10 @@ func HandleTLSSession(conn *tls.Conn, writer *RotWriter, timeout int) {
 	buf := make([]byte, 4096)
 
 	for {
-		conn.SetDeadline(time.Now().Add(time.Duration(timeout) * time.Second))
+		if err := conn.SetDeadline(time.Now().Add(time.Duration(timeout) * time.Second)); err != nil {
+			log.Printf("Failed to set deadline: %s: %s\n", session, err)
+			break
+		}
 
 		length, err := conn.Read(buf)
 		if err != nil {
@@ -47,8 +50,11 @@ func HandleTLSSession(conn *tls.Conn, writer *RotWriter, timeout int) {
 	if writer != nil {
 		outputJson, err := json.Marshal(session)
 		if err == nil {
-			log.Printf("Wrote data: %s\n", session)
-			writer.Write(outputJson)
+			if _, err := writer.Write(outputJson); err != nil {
+				log.Printf("Failed to write data: %s: %s\n", session, err)
+			} else {
+				log.Printf("Wrote data: %s\n", session)
+			}
 		} else {
 			log.Printf("Failed to encode data as json: %s\n", err)
 		}
@@ -74,13 +80,13 @@ func StartTLSServer(host string, port int, config *tls.Config, writer *RotWriter
 	if err != nil {
 		log.Fatalf("Failed to listen TCP socket: %s\n", err)
 	}
-	defer tcpLn.Close()
+	defer func() { _ = tcpLn.Close() }()
 
 	file, err := tcpLn.File()
 	if err != nil {
 		log.Fatalf("Failed to get a file descriptor of the listener: %s\n", err)
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	fd := int(file.Fd())
 	if err := syscall.SetsockoptInt(fd, syscall.SOL_IP, syscall.IP_TRANSPARENT, 1); err != nil {

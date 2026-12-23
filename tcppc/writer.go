@@ -81,7 +81,9 @@ func (w *RotWriter) update() {
 
 	if curTime > w.lstRotTime && w.RotInt > 0 && (curTime%w.RotInt) == w.RotOffset {
 		if w.file != nil {
-			w.file.Close()
+			if err := w.file.Close(); err != nil {
+				log.Printf("Failed to close the session file: %s\n", err)
+			}
 			w.file = nil
 
 			log.Printf("Wrote %d session data.\n", w.numSessions)
