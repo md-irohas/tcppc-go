@@ -1,0 +1,91 @@
+package tcppc
+
+import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"errors"
+	"io"
+	"math/big"
+	"testing"
+	"time"
+)
+
+// newTLSConfig generates a certificate so that no private key is stored in the
+// repository.
+func newTLSConfig(t *testing.T) *tls.Config {
+	t.Helper()
+
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	template := &x509.Certificate{
+		SerialNumber: big.NewInt(1),
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(time.Hour),
+	}
+	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return &tls.Config{
+		Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}},
+	}
+}
+
+func TestHandleTLSSession(t *testing.T) {
+	w, path := newTestWriter(t)
+	client, server := tcpPair(t)
+	before := counter.count()
+	wait := start(t, func() { HandleTLSSession(tls.Server(server, newTLSConfig(t)), w, 10) })
+
+	// The certificate is self-signed, and its verification is not under test.
+	tlsClient := tls.Client(client, &tls.Config{InsecureSkipVerify: true})
+	if _, err := tlsClient.Write([]byte("hello")); err != nil {
+		t.Fatal(err)
+	}
+	if err := tlsClient.Close(); err != nil {
+		t.Fatal(err)
+	}
+	wait()
+
+	session := readSession(t, path)
+	checkFlow(t, session.Flow, "tls", client.LocalAddr(), client.RemoteAddr())
+	checkPayloads(t, session.Payloads, []byte("hello"))
+	if got := counter.count(); got != before {
+		t.Errorf("session counter = %d, want %d", got, before)
+	}
+}
+
+func TestHandleTLSSessionHandshakeFailure(t *testing.T) {
+	w, path := newTestWriter(t)
+	client, server := tcpPair(t)
+	wait := start(t, func() { HandleTLSSession(tls.Server(server, newTLSConfig(t)), w, 10) })
+
+	if _, err := client.Write([]byte("GET / HTTP/1.1\r\n\r\n")); err != nil {
+		t.Fatal(err)
+	}
+	wait()
+
+	session := readSession(t, path)
+	checkFlow(t, session.Flow, "tls", client.LocalAddr(), client.RemoteAddr())
+	checkPayloads(t, session.Payloads, nil)
+}
+
+func TestHandleTLSSessionTimeout(t *testing.T) {
+	w, path := newTestWriter(t)
+	client, server := tcpPair(t)
+	wait := start(t, func() { HandleTLSSession(tls.Server(server, newTLSConfig(t)), w, 1) })
+
+	// The client never starts the handshake, so only the timeout can end it.
+	if _, err := client.Read(make([]byte, 1)); !errors.Is(err, io.EOF) {
+		t.Errorf("Read() error = %v, want EOF", err)
+	}
+	wait()
+
+	checkPayloads(t, readSession(t, path).Payloads, nil)
+}
