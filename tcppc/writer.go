@@ -1,6 +1,8 @@
 package tcppc
 
 import (
+	"encoding/json"
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
@@ -152,6 +154,17 @@ func (w *RotWriter) Write(data []byte) (n int, err error) {
 
 	// io.Writer requires n <= len(data), so do not count the added newline.
 	return min(n, len(data)), err
+}
+
+// WriteSession writes the session as a line of JSON.
+func (w *RotWriter) WriteSession(session *Session) error {
+	outputJson, err := json.Marshal(session)
+	if err != nil {
+		return fmt.Errorf("failed to encode the session: %w", err)
+	}
+
+	_, err = w.Write(outputJson)
+	return err
 }
 
 func (w *RotWriter) Close() error {
