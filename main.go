@@ -1,17 +1,13 @@
 package main
 
 import (
-	"crypto/tls"
 	"flag"
 	"fmt"
 	"log"
-	"os"
-	"os/signal"
 	"runtime"
 	"runtime/debug"
 	"strings"
 	"syscall"
-	"time"
 
 	"github.com/md-irohas/tcppc-go/tcppc"
 )
@@ -36,15 +32,15 @@ func getVersion() string {
 
 func main() {
 	var configFile string
-	var showVersion, disableTcpServer, disableUdpServer bool
+	var showVersion, disableTCPServer, disableUDPServer bool
 	var fileConfig, argsConfig, config *tcppc.Config
 	var err error
 
 	// Meta flags.
 	flag.StringVar(&configFile, "c", "", "configuration file.")
 	flag.BoolVar(&showVersion, "v", false, "show version and exit.")
-	flag.BoolVar(&disableTcpServer, "disable-tcp-server", false, "disable TCP/TLS server.")
-	flag.BoolVar(&disableUdpServer, "disable-udp-server", false, "disable UDP server.")
+	flag.BoolVar(&disableTCPServer, "disable-tcp-server", false, "disable TCP/TLS server.")
+	flag.BoolVar(&disableUDPServer, "disable-udp-server", false, "disable UDP server.")
 
 	// Config flags.
 	argsConfig = &tcppc.Config{}
@@ -74,7 +70,6 @@ func main() {
 	}
 
 	if configFile != "" {
-		// The other config flags are ignored.
 		fileConfig, err = tcppc.LoadConfig(configFile)
 		if err != nil {
 			log.Fatalf("Failed to load config from file: %s\n", err)
@@ -90,16 +85,14 @@ func main() {
 		config = argsConfig
 	}
 
-	c := &config.Tcppc
-
 	config.PrintToLog()
 
 	// Raise the upper limit of the number of file descriptors to handle many
 	// requests such as port scannings by attackers.
 	var rLimit syscall.Rlimit
-	if c.MaxFdNum > 0 {
-		rLimit.Max = c.MaxFdNum
-		rLimit.Cur = c.MaxFdNum
+	if config.Tcppc.MaxFdNum > 0 {
+		rLimit.Max = config.Tcppc.MaxFdNum
+		rLimit.Cur = config.Tcppc.MaxFdNum
 
 		err := syscall.Setrlimit(syscall.RLIMIT_NOFILE, &rLimit)
 		if err != nil {
@@ -114,75 +107,7 @@ func main() {
 
 	log.Printf("Maximum number of file descriptors: %d\n", rLimit.Cur)
 
-	// Select mode of tcppc.
-	// When both TLS certificate file and TLS key file are given, this program
-	// starts listening as TLS handshaker. When none of them are given, this
-	// program starts listening as TCP handshaker. Otherwise, this program
-	// fails to start listening.
-	var tcppcMode string
-	if !disableTcpServer {
-		if c.X509Cert != "" && c.X509Key != "" {
-			tcppcMode = "tls"
-		} else if c.X509Cert == "" && c.X509Key == "" {
-			tcppcMode = "tcp"
-		} else {
-			log.Println("Either TLS cerfiticate or key file is given.")
-			log.Println("TCP handshaker: neither TLS certificate nor TLS key files are required.")
-			log.Println("TLS handshaker: both TLS certificate and TLS key files are required.")
-			log.Fatalln("Abort.")
-		}
+	if err := tcppc.Run(config, disableTCPServer, disableUDPServer); err != nil {
+		log.Fatalf("Failed to run: %s\n", err)
 	}
-
-	var writer *tcppc.RotWriter
-	if c.FileNameFmt != "" {
-		log.Printf("Session data file: %s (Rotate every %d seconds w/ %d seconds offset)\n", c.FileNameFmt, c.RotInt, c.RotOffset)
-
-		writer = tcppc.NewWriter(c.FileNameFmt, c.RotInt, c.RotOffset, c.Location)
-		defer func() {
-			if err := writer.Close(); err != nil {
-				log.Printf("Failed to close the session file: %s\n", err)
-			}
-		}()
-	} else {
-		log.Printf("Session data file: none.\n")
-		log.Printf("!!!CAUTION!!! Session data will not be written to files.\n")
-
-		writer = nil
-	}
-
-	if !disableTcpServer {
-		switch tcppcMode {
-		case "tcp":
-			go tcppc.StartTCPServer(c.Host, c.Port, writer, c.Timeout)
-
-		case "tls":
-			log.Printf("Certificate: %s, Key: %s\n", c.X509Cert, c.X509Key)
-
-			cer, err := tls.LoadX509KeyPair(c.X509Cert, c.X509Key)
-			if err != nil {
-				log.Fatalf("Failed to load X509 key pair: %s\n", err)
-			}
-
-			config := &tls.Config{
-				Certificates: []tls.Certificate{cer},
-			}
-
-			go tcppc.StartTLSServer(c.Host, c.Port, config, writer, c.Timeout)
-		default:
-			log.Fatalf("Unknown mode of tcppc: %s\n", tcppcMode)
-		}
-	}
-
-	// Wait for TCP/TLS server to start, then start UDP server.
-	if !disableUdpServer {
-		time.Sleep(100 * time.Millisecond)
-		go tcppc.StartUDPServer(c.Host, c.Port, writer)
-	}
-
-	// Wait for SIGNAL.
-	sigc := make(chan os.Signal, 1)
-	signal.Notify(sigc, syscall.SIGHUP, syscall.SIGINT, syscall.SIGTERM)
-
-	<-sigc
-	log.Printf("Exit.")
 }
