@@ -42,7 +42,13 @@ func getOrigDst(oob []byte, oobn int) (*net.UDPAddr, error) {
 		}
 	}
 
-	return origDst, err
+	// The kernel attaches no IPv4 destination to IPv6 packets, which the
+	// server also receives when it listens on the wildcard address.
+	if origDst == nil {
+		return nil, errors.New("no original destination in the control messages")
+	}
+
+	return origDst, nil
 }
 
 func HandleUDPSession(src, dst *net.UDPAddr, buf []byte, length int, writer *RotWriter) {

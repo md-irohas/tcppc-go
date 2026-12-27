@@ -52,7 +52,12 @@ func TestGetOrigDstError(t *testing.T) {
 	invalidLength := newOrigDstMessage(valid)
 	(*syscall.Cmsghdr)(unsafe.Pointer(&invalidLength[0])).SetLen(len(invalidLength) + 1)
 
+	otherMessage := newOrigDstMessage(valid)
+	(*syscall.Cmsghdr)(unsafe.Pointer(&otherMessage[0])).Type = syscall.IP_PKTINFO
+
 	for name, oob := range map[string][]byte{
+		"no message":             nil,
+		"other message":          otherMessage,
 		"invalid message length": invalidLength,
 		"truncated address":      newOrigDstMessage(valid[:4]),
 		"unsupported family":     newOrigDstMessage(newSockaddr(syscall.AF_INET6, net.IPv4zero, 53)),
