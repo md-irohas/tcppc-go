@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"net"
+	"syscall"
 	"testing"
 )
 
@@ -67,4 +69,35 @@ func TestHandleTCPSessionWithoutWriter(t *testing.T) {
 		t.Fatal(err)
 	}
 	wait()
+}
+
+// Unlike IP_TRANSPARENT, IP_RECVORIGDSTADDR requires no privileges, so this
+// covers the option that MPTCP sockets reject.
+func TestListenTCP(t *testing.T) {
+	ln, err := listenTCP(&net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = ln.Close() }()
+
+	rawConn, err := ln.SyscallConn()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var proto int
+	var protoErr, optErr error
+	err = rawConn.Control(func(fd uintptr) {
+		proto, protoErr = syscall.GetsockoptInt(int(fd), syscall.SOL_SOCKET, syscall.SO_PROTOCOL)
+		optErr = syscall.SetsockoptInt(int(fd), syscall.SOL_IP, syscall.IP_RECVORIGDSTADDR, 1)
+	})
+	if err != nil || protoErr != nil {
+		t.Fatal(err, protoErr)
+	}
+
+	if proto != syscall.IPPROTO_TCP {
+		t.Errorf("got protocol %d, want %d (TCP)", proto, syscall.IPPROTO_TCP)
+	}
+	if optErr != nil {
+		t.Errorf("failed to set IP_RECVORIGDSTADDR: %s", optErr)
+	}
 }
