@@ -54,8 +54,6 @@ Usage of ./tcppc-go:
         hostname to listen on. (default "0.0.0.0")
   -K string
         TLS key file.
-  -L string
-        [deprecated] log file.
   -R uint
         maximum number of file descriptors (need root priviledge).
   -T int

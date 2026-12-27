@@ -113,6 +113,9 @@ func TestRotWriterWriteAfterClose(t *testing.T) {
 	if _, err := w.Write([]byte("data")); err == nil {
 		t.Error("Write() after Close() succeeded")
 	}
+	if err := w.WriteSession(NewSession(&Flow{})); err == nil {
+		t.Error("WriteSession() after Close() succeeded")
+	}
 }
 
 // A session may arrive before the rotation goroutine runs for the first time.

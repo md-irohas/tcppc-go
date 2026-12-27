@@ -3,7 +3,6 @@ package tcppc
 import (
 	"bytes"
 	"encoding/binary"
-	"encoding/json"
 	"errors"
 	"log"
 	"net"
@@ -63,15 +62,10 @@ func HandleUDPSession(src, dst *net.UDPAddr, buf []byte, length int, writer *Rot
 	log.Printf("UDP: Received: %s: %q (%d bytes)\n", session, buf[:length], length)
 
 	if writer != nil {
-		outputJson, err := json.Marshal(session)
-		if err == nil {
-			if _, err := writer.Write(outputJson); err != nil {
-				log.Printf("Failed to write data: %s: %s\n", session, err)
-			} else {
-				log.Printf("Wrote data: %s\n", session)
-			}
+		if err := writer.WriteSession(session); err != nil {
+			log.Printf("Failed to write data: %s: %s\n", session, err)
 		} else {
-			log.Printf("Failed to encode data as json: %s\n", err)
+			log.Printf("Wrote data: %s\n", session)
 		}
 	}
 }

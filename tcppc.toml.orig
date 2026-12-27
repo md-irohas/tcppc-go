@@ -22,9 +22,6 @@ rotInt = 60
 # rotation interval offset in second.
 rotOffset = 0
 
-# [deprecated] log file for TCPPC program.
-logFile = ""
-
 # timezone for 'tcpFileFmt'.
 # see https://en.wikipedia.org/wiki/List_of_tz_database_time_zones
 timezone = "Local"

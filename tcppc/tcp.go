@@ -2,7 +2,6 @@ package tcppc
 
 import (
 	"context"
-	"encoding/json"
 	"log"
 	"net"
 	"syscall"
@@ -52,15 +51,10 @@ func HandleTCPSession(conn *net.TCPConn, writer *RotWriter, timeout int) {
 	}
 
 	if writer != nil {
-		outputJson, err := json.Marshal(session)
-		if err == nil {
-			if _, err := writer.Write(outputJson); err != nil {
-				log.Printf("Failed to write data: %s: %s\n", session, err)
-			} else {
-				log.Printf("Wrote data: %s\n", session)
-			}
+		if err := writer.WriteSession(session); err != nil {
+			log.Printf("Failed to write data: %s: %s\n", session, err)
 		} else {
-			log.Printf("Failed to encode data as json: %s\n", err)
+			log.Printf("Wrote data: %s\n", session)
 		}
 	}
 
