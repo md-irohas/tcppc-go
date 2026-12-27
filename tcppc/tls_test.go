@@ -39,6 +39,7 @@ func newTLSConfig(t *testing.T) *tls.Config {
 
 func TestHandleTLSSession(t *testing.T) {
 	w, path := newTestWriter(t)
+	logged := captureLog(t)
 	client, server := tcpPair(t)
 	before := counter.count()
 	wait := start(t, func() { HandleTLSSession(tls.Server(server, newTLSConfig(t)), w, 10) })
@@ -59,10 +60,12 @@ func TestHandleTLSSession(t *testing.T) {
 	if got := counter.count(); got != before {
 		t.Errorf("session counter = %d, want %d", got, before)
 	}
+	checkEndLog(t, logged(), "Closed: ")
 }
 
 func TestHandleTLSSessionHandshakeFailure(t *testing.T) {
 	w, path := newTestWriter(t)
+	logged := captureLog(t)
 	client, server := tcpPair(t)
 	wait := start(t, func() { HandleTLSSession(tls.Server(server, newTLSConfig(t)), w, 10) })
 
@@ -74,10 +77,25 @@ func TestHandleTLSSessionHandshakeFailure(t *testing.T) {
 	session := readSession(t, path)
 	checkFlow(t, session.Flow, "tls", client.LocalAddr(), client.RemoteAddr())
 	checkPayloads(t, session.Payloads, nil)
+	checkEndLog(t, logged(), "Closed: ")
+}
+
+func TestHandleTLSSessionAborted(t *testing.T) {
+	logged := captureLog(t)
+	_, server := tcpPair(t)
+
+	// Setting a deadline fails on a closed connection.
+	if err := server.Close(); err != nil {
+		t.Fatal(err)
+	}
+	HandleTLSSession(tls.Server(server, newTLSConfig(t)), nil, 10)
+
+	checkEndLog(t, logged(), "Aborted: ")
 }
 
 func TestHandleTLSSessionTimeout(t *testing.T) {
 	w, path := newTestWriter(t)
+	logged := captureLog(t)
 	client, server := tcpPair(t)
 	wait := start(t, func() { HandleTLSSession(tls.Server(server, newTLSConfig(t)), w, 1) })
 
@@ -88,4 +106,5 @@ func TestHandleTLSSessionTimeout(t *testing.T) {
 	wait()
 
 	checkPayloads(t, readSession(t, path).Payloads, nil)
+	checkEndLog(t, logged(), "Closed: ")
 }

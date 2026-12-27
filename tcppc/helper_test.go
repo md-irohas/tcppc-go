@@ -3,9 +3,11 @@ package tcppc
 import (
 	"bytes"
 	"encoding/json"
+	"log"
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -13,8 +15,8 @@ import (
 // testTimeout keeps a broken test from blocking until the go test timeout.
 const testTimeout = 10 * time.Second
 
-// newTestWriter opens the file synchronously because NewWriter opens it in a
-// goroutine, which would make the tests depend on timing.
+// newTestWriter returns a writer without the rotation goroutine that NewWriter
+// starts, because these tests do not need it.
 func newTestWriter(t *testing.T) (*RotWriter, string) {
 	t.Helper()
 
@@ -50,6 +52,30 @@ func readFile(t *testing.T, path string) []byte {
 		t.Fatal(err)
 	}
 	return raw
+}
+
+// captureLog returns a function that returns the messages logged so far. Call it
+// only after the code under test has finished.
+func captureLog(t *testing.T) (logged func() string) {
+	t.Helper()
+
+	var buf bytes.Buffer
+	orig := log.Writer()
+	log.SetOutput(&buf)
+	t.Cleanup(func() { log.SetOutput(orig) })
+
+	return buf.String
+}
+
+// checkEndLog checks how the end of a session was logged.
+func checkEndLog(t *testing.T, logged, want string) {
+	t.Helper()
+
+	for _, state := range []string{"Closed: ", "Aborted: "} {
+		if got := strings.Contains(logged, state); got != (state == want) {
+			t.Errorf("logged %q = %t, want only %q in %q", state, got, want, logged)
+		}
+	}
 }
 
 // tcpPair returns both ends of a loopback connection.

@@ -18,6 +18,7 @@ func TestHandleTCPSession(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			w, path := newTestWriter(t)
+			logged := captureLog(t)
 			client, server := tcpPair(t)
 			before := counter.count()
 			wait := start(t, func() { HandleTCPSession(server, w, 10) })
@@ -36,12 +37,44 @@ func TestHandleTCPSession(t *testing.T) {
 			if got := counter.count(); got != before {
 				t.Errorf("session counter = %d, want %d", got, before)
 			}
+			checkEndLog(t, logged(), "Closed: ")
 		})
 	}
 }
 
+func TestHandleTCPSessionReset(t *testing.T) {
+	logged := captureLog(t)
+	client, server := tcpPair(t)
+	wait := start(t, func() { HandleTCPSession(server, nil, 10) })
+
+	// Closing with zero linger sends RST instead of FIN.
+	if err := client.SetLinger(0); err != nil {
+		t.Fatal(err)
+	}
+	if err := client.Close(); err != nil {
+		t.Fatal(err)
+	}
+	wait()
+
+	checkEndLog(t, logged(), "Closed: ")
+}
+
+func TestHandleTCPSessionAborted(t *testing.T) {
+	logged := captureLog(t)
+	_, server := tcpPair(t)
+
+	// Setting a deadline fails on a closed connection.
+	if err := server.Close(); err != nil {
+		t.Fatal(err)
+	}
+	HandleTCPSession(server, nil, 10)
+
+	checkEndLog(t, logged(), "Aborted: ")
+}
+
 func TestHandleTCPSessionTimeout(t *testing.T) {
 	w, path := newTestWriter(t)
+	logged := captureLog(t)
 	client, server := tcpPair(t)
 	wait := start(t, func() { HandleTCPSession(server, w, 1) })
 
@@ -56,6 +89,7 @@ func TestHandleTCPSessionTimeout(t *testing.T) {
 	wait()
 
 	checkPayloads(t, readSession(t, path).Payloads, []byte("hello"))
+	checkEndLog(t, logged(), "Closed: ")
 }
 
 func TestHandleTCPSessionWithoutWriter(t *testing.T) {
