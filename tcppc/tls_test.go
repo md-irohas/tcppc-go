@@ -63,6 +63,36 @@ func TestHandleTLSSession(t *testing.T) {
 	checkEndLog(t, logged(), "Closed: ")
 }
 
+// With TLS 1.2, Read returns the data together with io.EOF if close_notify has
+// already arrived.
+func TestHandleTLSSessionDataWithEOF(t *testing.T) {
+	w, path := newTestWriter(t)
+	client, server := tcpPair(t)
+	tlsServer := tls.Server(server, newTLSConfig(t))
+	tlsClient := tls.Client(client, &tls.Config{InsecureSkipVerify: true, MaxVersion: tls.VersionTLS12})
+
+	waitHandshake := start(t, func() {
+		if err := tlsServer.Handshake(); err != nil {
+			t.Error(err)
+		}
+	})
+	if err := tlsClient.Handshake(); err != nil {
+		t.Fatal(err)
+	}
+	waitHandshake()
+
+	// Send everything before the handler starts reading.
+	if _, err := tlsClient.Write([]byte("hello")); err != nil {
+		t.Fatal(err)
+	}
+	if err := tlsClient.Close(); err != nil {
+		t.Fatal(err)
+	}
+	HandleTLSSession(tlsServer, w, 10)
+
+	checkPayloads(t, readSession(t, path).Payloads, []byte("hello"))
+}
+
 func TestHandleTLSSessionHandshakeFailure(t *testing.T) {
 	w, path := newTestWriter(t)
 	logged := captureLog(t)
