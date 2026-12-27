@@ -38,7 +38,12 @@ func Run(config *Config, disableTCPServer, disableUDPServer bool) error {
 				return fmt.Errorf("failed to load X509 key pair: %w", err)
 			}
 
-			tlsConfig := &tls.Config{Certificates: []tls.Certificate{cert}}
+			tlsConfig := &tls.Config{
+				Certificates: []tls.Certificate{cert},
+				// A TLS 1.3 client that closes the connection without reading
+				// the session ticket resets it, and the received data is lost.
+				SessionTicketsDisabled: true,
+			}
 			go StartTLSServer(c.Host, c.Port, tlsConfig, writer, c.Timeout)
 
 		default:
