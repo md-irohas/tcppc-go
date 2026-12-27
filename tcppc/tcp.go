@@ -1,6 +1,7 @@
 package tcppc
 
 import (
+	"context"
 	"encoding/json"
 	"log"
 	"net"
@@ -66,6 +67,20 @@ func HandleTCPSession(conn *net.TCPConn, writer *RotWriter, timeout int) {
 	}
 }
 
+// listenTCP disables MPTCP, which Go uses for listeners by default, because
+// MPTCP sockets do not support IP_RECVORIGDSTADDR.
+func listenTCP(addr *net.TCPAddr) (*net.TCPListener, error) {
+	var lc net.ListenConfig
+	lc.SetMultipathTCP(false)
+
+	ln, err := lc.Listen(context.Background(), "tcp", addr.String())
+	if err != nil {
+		return nil, err
+	}
+
+	return ln.(*net.TCPListener), nil
+}
+
 func StartTCPServer(host string, port int, writer *RotWriter, timeout int) {
 	log.Printf("Server Mode: TCP\n")
 	log.Printf("Listen: %s:%d\n", host, port)
@@ -75,7 +90,7 @@ func StartTCPServer(host string, port int, writer *RotWriter, timeout int) {
 		Port: port,
 	}
 
-	ln, err := net.ListenTCP("tcp", addr)
+	ln, err := listenTCP(addr)
 	if err != nil {
 		log.Fatalf("Failed to listen TCP socket: %s\n", err)
 	}

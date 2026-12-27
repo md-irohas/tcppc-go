@@ -76,7 +76,7 @@ func StartTLSServer(host string, port int, config *tls.Config, writer *RotWriter
 		Port: port,
 	}
 
-	tcpLn, err := net.ListenTCP("tcp", addr)
+	tcpLn, err := listenTCP(addr)
 	if err != nil {
 		log.Fatalf("Failed to listen TCP socket: %s\n", err)
 	}
