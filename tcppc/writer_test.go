@@ -115,6 +115,41 @@ func TestRotWriterWriteAfterClose(t *testing.T) {
 	}
 }
 
+// A session may arrive before the rotation goroutine runs for the first time.
+func TestNewWriterOpensFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "session.jsonl")
+	w := NewWriter(path, 0, 0, time.UTC)
+
+	if _, err := w.Write([]byte("data")); err != nil {
+		t.Error(err)
+	}
+	if err := w.Close(); err != nil {
+		t.Error(err)
+	}
+	if got := string(readFile(t, path)); got != "data\n" {
+		t.Errorf("got %q", got)
+	}
+}
+
+// The process may be suspended or delayed at the exact time of rotation.
+func TestRotWriterRotatesAfterMissedTime(t *testing.T) {
+	dir := t.TempDir()
+
+	synctest.Test(t, func(t *testing.T) {
+		w := &RotWriter{FileNameFmt: filepath.Join(dir, "%H%M%S"), RotInt: 10, Location: time.UTC}
+		w.update()
+		time.Sleep(15 * time.Second)
+		w.update()
+		if err := w.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+
+	if !fileExists(filepath.Join(dir, "000015")) {
+		t.Error("the file was not rotated")
+	}
+}
+
 func TestRotWriterRotation(t *testing.T) {
 	for _, tt := range []struct {
 		name              string
@@ -128,6 +163,9 @@ func TestRotWriterRotation(t *testing.T) {
 			"000000": "1\n6\n", "000010": "11\n16\n", "000020": "21\n",
 		}},
 		{"with offset", 10, 3, map[string]string{
+			"000000": "1\n", "000003": "6\n11\n", "000013": "16\n21\n", "000023": "",
+		}},
+		{"offset larger than interval", 10, 13, map[string]string{
 			"000000": "1\n", "000003": "6\n11\n", "000013": "16\n21\n", "000023": "",
 		}},
 	} {

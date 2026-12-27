@@ -48,10 +48,15 @@ func NewWriter(fileNameFmt string, rotInt, rotOffset int, loc *time.Location) *R
 		closed:      false,
 	}
 
+	// Open the first file before returning because Write fails without it.
+	w.update()
+
 	go func() {
-		for !w.closed {
-			w.update()
+		for {
 			time.Sleep(100 * time.Millisecond)
+			if !w.update() {
+				return
+			}
 		}
 	}()
 
@@ -69,13 +74,28 @@ func (w *RotWriter) findFileName(ts int64) string {
 	return fileName
 }
 
-func (w *RotWriter) update() {
+// needsRotation compares rotation periods instead of checking for the exact
+// second of rotation, which may pass without a call to update.
+func (w *RotWriter) needsRotation(curTime int64) bool {
+	if w.RotInt <= 0 {
+		return false
+	}
+	return (curTime-w.RotOffset)/w.RotInt > (w.lstRotTime-w.RotOffset)/w.RotInt
+}
+
+// update opens or rotates the file if necessary. It returns false if the writer
+// is closed.
+func (w *RotWriter) update() bool {
 	w.mutex.Lock()
 	defer w.mutex.Unlock()
 
+	if w.closed {
+		return false
+	}
+
 	curTime := time.Now().Unix()
 
-	if curTime > w.lstRotTime && w.RotInt > 0 && (curTime%w.RotInt) == w.RotOffset {
+	if w.needsRotation(curTime) {
 		if w.file != nil {
 			if err := w.file.Close(); err != nil {
 				log.Printf("Failed to close the session file: %s\n", err)
@@ -111,6 +131,8 @@ func (w *RotWriter) update() {
 		w.numSessions = 0
 		w.file = file
 	}
+
+	return true
 }
 
 func (w *RotWriter) Write(data []byte) (n int, err error) {

@@ -23,19 +23,20 @@ func HandleTLSSession(conn *tls.Conn, writer *RotWriter, timeout int) {
 
 	log.Printf("TLS: Established: %s (#Sessions: %d)\n", session, counter.count())
 
-	var length uint
 	var err error
 
 	buf := make([]byte, 4096)
 
 	for {
-		if err := conn.SetDeadline(time.Now().Add(time.Duration(timeout) * time.Second)); err != nil {
+		if err = conn.SetDeadline(time.Now().Add(time.Duration(timeout) * time.Second)); err != nil {
 			log.Printf("Failed to set deadline: %s: %s\n", session, err)
 			break
 		}
 
-		length, err := conn.Read(buf)
-		if err != nil {
+		// Clients often reset the connection or leave it open until the timeout,
+		// so any read error is a normal end of the session.
+		length, readErr := conn.Read(buf)
+		if readErr != nil {
 			break
 		}
 
@@ -60,7 +61,7 @@ func HandleTLSSession(conn *tls.Conn, writer *RotWriter, timeout int) {
 		}
 	}
 
-	if length == 0 {
+	if err == nil {
 		log.Printf("Closed: %s (#Sessions: %d)\n", session, counter.count())
 	} else {
 		log.Printf("Aborted: %s %s (#Sessions: %d)\n", session, err, counter.count())
