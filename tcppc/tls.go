@@ -33,19 +33,22 @@ func HandleTLSSession(conn *tls.Conn, writer *RotWriter, timeout int) {
 			break
 		}
 
+		// Read may return data together with an error, so record the data first.
+		length, readErr := conn.Read(buf)
+		if length > 0 {
+			data := make([]byte, length)
+			copy(data, buf[:length])
+
+			session.AddPayload(data)
+
+			log.Printf("TLS: Received: %s: %q (%d bytes)\n", session, buf[:length], length)
+		}
+
 		// Clients often reset the connection or leave it open until the timeout,
 		// so any read error is a normal end of the session.
-		length, readErr := conn.Read(buf)
 		if readErr != nil {
 			break
 		}
-
-		data := make([]byte, length)
-		copy(data, buf[:length])
-
-		session.AddPayload(data)
-
-		log.Printf("TLS: Received: %s: %q (%d bytes)\n", session, buf[:length], length)
 	}
 
 	if writer != nil {
