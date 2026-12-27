@@ -79,13 +79,12 @@ func TestLoadConfig(t *testing.T) {
 tcpFileFmt = "session.jsonl"
 rotInt = 3
 rotOffset = 4
-logFile = "tcppc.log"
 maxFdNum = 5
 x509Cert = "cert.pem"
 x509Key = "key.pem"
 `)
 	want := Config{path, TcppcConfig{
-		"192.0.2.1", 1, 2, "session.jsonl", 3, 4, "tcppc.log", "UTC", time.UTC, 5, "cert.pem", "key.pem",
+		"192.0.2.1", 1, 2, "session.jsonl", 3, 4, "UTC", time.UTC, 5, "cert.pem", "key.pem",
 	}}
 
 	got, err := LoadConfig(path)

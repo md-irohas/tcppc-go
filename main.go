@@ -55,7 +55,6 @@ func main() {
 	flag.StringVar(&a.FileNameFmt, "w", "", "session file (JSON lines format).")
 	flag.IntVar(&a.RotInt, "T", 0, "rotation interval [sec].")
 	flag.IntVar(&a.RotOffset, "offset", 0, "rotation interval offset [sec].")
-	flag.StringVar(&a.LogFileName, "L", "", "[deprecated] log file.")
 	flag.StringVar(&a.Timezone, "z", "Local", "timezone used for session file.")
 	flag.Uint64Var(&a.MaxFdNum, "R", 0, "maximum number of file descriptors (need root priviledge).")
 	flag.StringVar(&a.X509Cert, "C", "", "TLS certificate file.")
@@ -92,21 +91,6 @@ func main() {
 	}
 
 	c := &config.Tcppc
-
-	// This log file is deprecated.
-	// The default logging package of goland does not support a function to
-	// rotate log files. Therefore, the log file of this process will consume
-	// huge diskspace. If your OS uses systemd-journald, it manages the
-	// stdout/stderr of this process, so you should use it instead.
-	if c.LogFileName != "" {
-		f, err := os.OpenFile(c.LogFileName, os.O_RDWR|os.O_CREATE|os.O_APPEND, 0640)
-		if err != nil {
-			log.Fatalf("Failed to open log file: %s\n", err)
-		}
-
-		log.SetOutput(f)
-		log.Printf("Open log file: %s\n", c.LogFileName)
-	}
 
 	config.PrintToLog()
 

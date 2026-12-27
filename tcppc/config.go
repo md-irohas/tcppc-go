@@ -30,7 +30,6 @@ type TcppcConfig struct {
 	FileNameFmt string         `toml:"tcpFileFmt"`
 	RotInt      int            `toml:"rotInt" validate:"gte=0"` // In seconds.
 	RotOffset   int            `toml:"rotOffset"`               // In seconds.
-	LogFileName string         `toml:"logFile"`                 // Deprecated.
 	Timezone    string         `toml:"timezone" validate:"required"`
 	Location    *time.Location `toml:"-"` // Set from Timezone.
 	MaxFdNum    uint64         `toml:"maxFdNum"`
@@ -73,7 +72,6 @@ func (c *Config) PrintToLog() {
 	log.Printf("  - tcpFileFmt: %s\n", t.FileNameFmt)
 	log.Printf("  - rotInt: %d\n", t.RotInt)
 	log.Printf("  - rotOffset: %d\n", t.RotOffset)
-	log.Printf("  - logFile: %s\n", t.LogFileName)
 	log.Printf("  - timezone: %s\n", t.Timezone)
 	log.Printf("  - maxFdNum: %d\n", t.MaxFdNum)
 	log.Printf("  - x509Cert: %s\n", t.X509Cert)
