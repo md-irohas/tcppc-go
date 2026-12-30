@@ -90,9 +90,6 @@ func StartTLSServer(host string, port int, config *tls.Config, writer *RotWriter
 	if err := syscall.SetsockoptInt(fd, syscall.SOL_IP, syscall.IP_TRANSPARENT, 1); err != nil {
 		log.Fatalf("Failed to set socket option (IP_TRANSPARENT): %s\n", err)
 	}
-	if err := syscall.SetsockoptInt(fd, syscall.SOL_IP, syscall.IP_RECVORIGDSTADDR, 1); err != nil {
-		log.Fatalf("Failed to set socket option (IP_RECVORIGDSTADDR): %s\n", err)
-	}
 
 	ln := tls.NewListener(tcpLn, config)
 
