@@ -66,7 +66,7 @@ func HandleTCPSession(conn *net.TCPConn, writer *RotWriter, timeout int) {
 }
 
 // listenTCP disables MPTCP, which Go uses for listeners by default, because
-// MPTCP sockets do not support IP_RECVORIGDSTADDR.
+// TPROXY has been tested only with plain TCP clients.
 func listenTCP(addr *net.TCPAddr) (*net.TCPListener, error) {
 	var lc net.ListenConfig
 	lc.SetMultipathTCP(false)
@@ -103,9 +103,6 @@ func StartTCPServer(host string, port int, writer *RotWriter, timeout int) {
 	fd := int(file.Fd())
 	if err := syscall.SetsockoptInt(fd, syscall.SOL_IP, syscall.IP_TRANSPARENT, 1); err != nil {
 		log.Fatalf("Failed to set socket option (IP_TRANSPARENT): %s\n", err)
-	}
-	if err := syscall.SetsockoptInt(fd, syscall.SOL_IP, syscall.IP_RECVORIGDSTADDR, 1); err != nil {
-		log.Fatalf("Failed to set socket option (IP_RECVORIGDSTADDR): %s\n", err)
 	}
 
 	log.Printf("Start TCP server.\n")
