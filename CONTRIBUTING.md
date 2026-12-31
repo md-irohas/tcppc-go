@@ -1,17 +1,36 @@
-# CONTRIBUTING.md
+# Contributing
 
-## Bug Reports and Feature Requests
+For the development environment and coding conventions, see
+[README-dev.md](README-dev.md).
+
+
+## Bug reports and feature requests
 
 Use GitHub Issues to report bugs and request features.
+Choose the appropriate issue template and fill in what you can.
 
-When opening an issue, choose the appropriate template, such as **Bug report**
-or **Feature request**.
+When reporting a bug, include steps to reproduce the problem and
+relevant version information.
+
+Remove sensitive information from logs, configuration files, and
+other attachments before submitting an issue.
 
 
-## Pull Request
+## Pull requests
 
-- Open pull requests against `develop`. The `master` branch is for releases.
-- Make sure that formatting, linting, `go vet`, and tests pass in CI.
+- Create a branch from `develop` and target `develop` in your pull
+  request.
+- Write commit messages and pull request titles in English using
+  [Conventional Commits](https://www.conventionalcommits.org/).
+- Add or update tests for behavior changes.
+- Update relevant documentation as needed.
+- Make sure all CI checks pass. See [README-dev.md](README-dev.md)
+  for how to run the checks locally.
+- Describe your changes, explain how you tested them, and link any
+  related issues.
 
-Pull requests into `develop` are merged using **Squash and merge** after the
-CI results have been reviewed.
+
+## Merge policy
+
+Maintainers use **Squash and merge** for pull requests into `develop`
+after reviewing the changes and CI results.
