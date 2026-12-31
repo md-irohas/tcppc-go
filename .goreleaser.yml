@@ -19,6 +19,10 @@ checksum:
   name_template: checksums.txt
 
 changelog:
+  use: github
+  # Credit external contributors only. The default format would also print the
+  # email address of an author without a linked GitHub account.
+  format: '{{ .SHA }} {{ .Message }}{{ range .Logins }}{{ if and (ne . "@md-irohas") (ne . "@dependabot[bot]") }} ({{ . }}){{ end }}{{ end }}'
   groups:
     - title: "Features"
       regexp: '^.*?feat(\([\w-]+\))?!?:.+$'
