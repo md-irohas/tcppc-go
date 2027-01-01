@@ -2,6 +2,22 @@
 
 ## v0
 
+### v0.5
+
+- v0.5.0 / 2027-01-01
+    - feat!: Remove the `-L` option and the `logFile` setting. Remove `logFile` from existing configuration files.
+    - feat!: Reject unknown keys in the configuration file.
+    - feat!: Accept only IP addresses for `-H` and `host`.
+    - feat: Validate the configuration and log it at startup.
+    - fix: Disable TLS session tickets to avoid losing payloads.
+    - fix: Record TLS data returned together with EOF.
+    - fix: Disable MPTCP so that the TCP/TLS server can start.
+    - fix: Drop UDP packets without an original destination.
+    - fix: Correct session file writing, rotation, and connection end logs.
+    - build: Adopt Go modules.
+    - ci: Release binaries with GitHub Actions and GoReleaser.
+    - docs: Add the MIT license and a security policy.
+
 ### v0.4
 
 - v0.4.0 / 2019-11-13
