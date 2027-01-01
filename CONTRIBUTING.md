@@ -15,6 +15,9 @@ relevant version information.
 Remove sensitive information from logs, configuration files, and
 other attachments before submitting an issue.
 
+Do not report security vulnerabilities in issues. Follow the
+[security policy](SECURITY.md) instead.
+
 
 ## Pull requests
 
