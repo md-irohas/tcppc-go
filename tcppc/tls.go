@@ -2,7 +2,6 @@ package tcppc
 
 import (
 	"crypto/tls"
-	"encoding/json"
 	"log"
 	"net"
 	"syscall"
@@ -10,7 +9,7 @@ import (
 )
 
 func HandleTLSSession(conn *tls.Conn, writer *RotWriter, timeout int) {
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	defer counter.dec()
 	counter.inc()
 
@@ -23,38 +22,43 @@ func HandleTLSSession(conn *tls.Conn, writer *RotWriter, timeout int) {
 
 	log.Printf("TLS: Established: %s (#Sessions: %d)\n", session, counter.count())
 
-	var length uint
 	var err error
 
 	buf := make([]byte, 4096)
 
 	for {
-		conn.SetDeadline(time.Now().Add(time.Duration(timeout) * time.Second))
-
-		length, err := conn.Read(buf)
-		if err != nil {
+		if err = conn.SetDeadline(time.Now().Add(time.Duration(timeout) * time.Second)); err != nil {
+			log.Printf("Failed to set deadline: %s: %s\n", session, err)
 			break
 		}
 
-		data := make([]byte, length)
-		copy(data, buf[:length])
+		// Read may return data together with an error, so record the data first.
+		length, readErr := conn.Read(buf)
+		if length > 0 {
+			data := make([]byte, length)
+			copy(data, buf[:length])
 
-		session.AddPayload(data)
+			session.AddPayload(data)
 
-		log.Printf("TLS: Received: %s: %q (%d bytes)\n", session, buf[:length], length)
-	}
+			log.Printf("TLS: Received: %s: %q (%d bytes)\n", session, buf[:length], length)
+		}
 
-	if writer != nil {
-		outputJson, err := json.Marshal(session)
-		if err == nil {
-			log.Printf("Wrote data: %s\n", session)
-			writer.Write(outputJson)
-		} else {
-			log.Printf("Failed to encode data as json: %s\n", err)
+		// Clients often reset the connection or leave it open until the timeout,
+		// so any read error is a normal end of the session.
+		if readErr != nil {
+			break
 		}
 	}
 
-	if length == 0 {
+	if writer != nil {
+		if err := writer.WriteSession(session); err != nil {
+			log.Printf("Failed to write data: %s: %s\n", session, err)
+		} else {
+			log.Printf("Wrote data: %s\n", session)
+		}
+	}
+
+	if err == nil {
 		log.Printf("Closed: %s (#Sessions: %d)\n", session, counter.count())
 	} else {
 		log.Printf("Aborted: %s %s (#Sessions: %d)\n", session, err, counter.count())
@@ -70,24 +74,21 @@ func StartTLSServer(host string, port int, config *tls.Config, writer *RotWriter
 		Port: port,
 	}
 
-	tcpLn, err := net.ListenTCP("tcp", addr)
+	tcpLn, err := listenTCP(addr)
 	if err != nil {
 		log.Fatalf("Failed to listen TCP socket: %s\n", err)
 	}
-	defer tcpLn.Close()
+	defer func() { _ = tcpLn.Close() }()
 
 	file, err := tcpLn.File()
 	if err != nil {
 		log.Fatalf("Failed to get a file descriptor of the listener: %s\n", err)
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	fd := int(file.Fd())
 	if err := syscall.SetsockoptInt(fd, syscall.SOL_IP, syscall.IP_TRANSPARENT, 1); err != nil {
 		log.Fatalf("Failed to set socket option (IP_TRANSPARENT): %s\n", err)
-	}
-	if err := syscall.SetsockoptInt(fd, syscall.SOL_IP, syscall.IP_RECVORIGDSTADDR, 1); err != nil {
-		log.Fatalf("Failed to set socket option (IP_RECVORIGDSTADDR): %s\n", err)
 	}
 
 	ln := tls.NewListener(tcpLn, config)

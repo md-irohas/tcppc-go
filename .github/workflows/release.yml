@@ -1,0 +1,39 @@
+# The Git tag vX.Y.Z is the single source of truth for the release version X.Y.Z.
+name: Build and Release
+
+on:
+  push:
+    tags:
+      # Only release tags in vX.Y.Z format (no suffixes such as -rc1).
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+# NOTE: contents:write is required to create releases.
+permissions:
+  contents: write
+
+jobs:
+  # Build and release the binaries with GoReleaser.
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        # NOTE: fetch all histories of the repository to create changelog.
+        fetch-depth: 0
+
+    - name: Set up Go
+      uses: actions/setup-go@v7
+      with:
+        go-version: "1.27.x"
+
+    # NOTE: GoReleaser builds the binaries with the version taken from the
+    # git tag (see .goreleaser.yml).
+    - name: Release binaries
+      uses: goreleaser/goreleaser-action@v7
+      with:
+        version: '~> v2'
+        args: release --clean
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

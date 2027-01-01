@@ -1,0 +1,44 @@
+version: 2
+project_name: tcppc-go
+
+builds:
+  - main: .
+    binary: tcppc-go_linux_amd64
+    env:
+      - CGO_ENABLED=0
+    goos: [linux]
+    goarch: [amd64]
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+
+archives:
+  - formats: [binary]
+    name_template: "{{ .ProjectName }}"
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  use: github
+  # Credit external contributors only. The default format would also print the
+  # email address of an author without a linked GitHub account.
+  format: '{{ .SHA }} {{ .Message }}{{ range .Logins }}{{ if and (ne . "@md-irohas") (ne . "@dependabot[bot]") }} ({{ . }}){{ end }}{{ end }}'
+  groups:
+    - title: "Features"
+      regexp: '^.*?feat(\([\w-]+\))?!?:.+$'
+      order: 0
+    - title: "Bug fixes"
+      regexp: '^.*?fix(\([\w-]+\))?!?:.+$'
+      order: 1
+    - title: Others
+      order: 999
+
+  filters:
+    exclude:
+      - "^Merge"
+
+release:
+  prerelease: false
+  footer: |
+    ## Full Changelog
+    https://github.com/md-irohas/tcppc-go/compare/{{ .PreviousTag }}...{{ .Tag }}

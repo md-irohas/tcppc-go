@@ -1,12 +1,15 @@
 package tcppc
 
 import (
-	"github.com/jehiah/go-strftime"
+	"encoding/json"
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
 	"sync"
 	"time"
+
+	"github.com/jehiah/go-strftime"
 )
 
 func fileExists(filename string) bool {
@@ -47,14 +50,15 @@ func NewWriter(fileNameFmt string, rotInt, rotOffset int, loc *time.Location) *R
 		closed:      false,
 	}
 
+	// Open the first file before returning because Write fails without it.
+	w.update()
+
 	go func() {
 		for {
-			if w.closed {
-				break
-			}
-
-			w.update()
 			time.Sleep(100 * time.Millisecond)
+			if !w.update() {
+				return
+			}
 		}
 	}()
 
@@ -72,15 +76,32 @@ func (w *RotWriter) findFileName(ts int64) string {
 	return fileName
 }
 
-func (w *RotWriter) update() {
+// needsRotation compares rotation periods instead of checking for the exact
+// second of rotation, which may pass without a call to update.
+func (w *RotWriter) needsRotation(curTime int64) bool {
+	if w.RotInt <= 0 {
+		return false
+	}
+	return (curTime-w.RotOffset)/w.RotInt > (w.lstRotTime-w.RotOffset)/w.RotInt
+}
+
+// update opens or rotates the file if necessary. It returns false if the writer
+// is closed.
+func (w *RotWriter) update() bool {
 	w.mutex.Lock()
 	defer w.mutex.Unlock()
 
+	if w.closed {
+		return false
+	}
+
 	curTime := time.Now().Unix()
 
-	if curTime > w.lstRotTime && w.RotInt > 0 && (curTime%w.RotInt) == w.RotOffset {
+	if w.needsRotation(curTime) {
 		if w.file != nil {
-			w.file.Close()
+			if err := w.file.Close(); err != nil {
+				log.Printf("Failed to close the session file: %s\n", err)
+			}
 			w.file = nil
 
 			log.Printf("Wrote %d session data.\n", w.numSessions)
@@ -112,6 +133,8 @@ func (w *RotWriter) update() {
 		w.numSessions = 0
 		w.file = file
 	}
+
+	return true
 }
 
 func (w *RotWriter) Write(data []byte) (n int, err error) {
@@ -120,8 +143,28 @@ func (w *RotWriter) Write(data []byte) (n int, err error) {
 
 	w.numSessions += 1
 
-	// Write data to file with '\n'.
-	return w.file.Write(append(data, 0x0a))
+	// Copy into a new buffer because appending '\n' to data directly may
+	// overwrite the caller's backing array. A single write also keeps the
+	// line and its newline together.
+	line := make([]byte, len(data)+1)
+	copy(line, data)
+	line[len(data)] = '\n'
+
+	n, err = w.file.Write(line)
+
+	// io.Writer requires n <= len(data), so do not count the added newline.
+	return min(n, len(data)), err
+}
+
+// WriteSession writes the session as a line of JSON.
+func (w *RotWriter) WriteSession(session *Session) error {
+	outputJson, err := json.Marshal(session)
+	if err != nil {
+		return fmt.Errorf("failed to encode the session: %w", err)
+	}
+
+	_, err = w.Write(outputJson)
+	return err
 }
 
 func (w *RotWriter) Close() error {

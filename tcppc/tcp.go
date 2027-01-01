@@ -1,7 +1,7 @@
 package tcppc
 
 import (
-	"encoding/json"
+	"context"
 	"log"
 	"net"
 	"syscall"
@@ -9,7 +9,7 @@ import (
 )
 
 func HandleTCPSession(conn *net.TCPConn, writer *RotWriter, timeout int) {
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	defer counter.dec()
 	counter.inc()
 
@@ -22,42 +22,61 @@ func HandleTCPSession(conn *net.TCPConn, writer *RotWriter, timeout int) {
 
 	log.Printf("TCP: Established: %s (#Sessions: %d)\n", session, counter.count())
 
-	var length uint
 	var err error
 
 	buf := make([]byte, 4096)
 
 	for {
-		conn.SetDeadline(time.Now().Add(time.Duration(timeout) * time.Second))
-
-		length, err := conn.Read(buf)
-		if err != nil {
+		if err = conn.SetDeadline(time.Now().Add(time.Duration(timeout) * time.Second)); err != nil {
+			log.Printf("Failed to set deadline: %s: %s\n", session, err)
 			break
 		}
 
-		data := make([]byte, length)
-		copy(data, buf[:length])
+		// Read may return data together with an error, so record the data first.
+		length, readErr := conn.Read(buf)
+		if length > 0 {
+			data := make([]byte, length)
+			copy(data, buf[:length])
 
-		session.AddPayload(data)
+			session.AddPayload(data)
 
-		log.Printf("TCP: Received: %s: %q (%d bytes)\n", session, buf[:length], length)
-	}
+			log.Printf("TCP: Received: %s: %q (%d bytes)\n", session, buf[:length], length)
+		}
 
-	if writer != nil {
-		outputJson, err := json.Marshal(session)
-		if err == nil {
-			log.Printf("Wrote data: %s\n", session)
-			writer.Write(outputJson)
-		} else {
-			log.Printf("Failed to encode data as json: %s\n", err)
+		// Clients often reset the connection or leave it open until the timeout,
+		// so any read error is a normal end of the session.
+		if readErr != nil {
+			break
 		}
 	}
 
-	if length == 0 {
+	if writer != nil {
+		if err := writer.WriteSession(session); err != nil {
+			log.Printf("Failed to write data: %s: %s\n", session, err)
+		} else {
+			log.Printf("Wrote data: %s\n", session)
+		}
+	}
+
+	if err == nil {
 		log.Printf("Closed: %s (#Sessions: %d)\n", session, counter.count())
 	} else {
 		log.Printf("Aborted: %s %s (#Sessions: %d)\n", session, err, counter.count())
 	}
+}
+
+// listenTCP disables MPTCP, which Go uses for listeners by default, because
+// TPROXY has been tested only with plain TCP clients.
+func listenTCP(addr *net.TCPAddr) (*net.TCPListener, error) {
+	var lc net.ListenConfig
+	lc.SetMultipathTCP(false)
+
+	ln, err := lc.Listen(context.Background(), "tcp", addr.String())
+	if err != nil {
+		return nil, err
+	}
+
+	return ln.(*net.TCPListener), nil
 }
 
 func StartTCPServer(host string, port int, writer *RotWriter, timeout int) {
@@ -69,24 +88,21 @@ func StartTCPServer(host string, port int, writer *RotWriter, timeout int) {
 		Port: port,
 	}
 
-	ln, err := net.ListenTCP("tcp", addr)
+	ln, err := listenTCP(addr)
 	if err != nil {
 		log.Fatalf("Failed to listen TCP socket: %s\n", err)
 	}
-	defer ln.Close()
+	defer func() { _ = ln.Close() }()
 
 	file, err := ln.File()
 	if err != nil {
 		log.Fatalf("Failed to get a file descriptor of the listener: %s\n", err)
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	fd := int(file.Fd())
 	if err := syscall.SetsockoptInt(fd, syscall.SOL_IP, syscall.IP_TRANSPARENT, 1); err != nil {
 		log.Fatalf("Failed to set socket option (IP_TRANSPARENT): %s\n", err)
-	}
-	if err := syscall.SetsockoptInt(fd, syscall.SOL_IP, syscall.IP_RECVORIGDSTADDR, 1); err != nil {
-		log.Fatalf("Failed to set socket option (IP_RECVORIGDSTADDR): %s\n", err)
 	}
 
 	log.Printf("Start TCP server.\n")

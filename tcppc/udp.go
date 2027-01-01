@@ -3,7 +3,6 @@ package tcppc
 import (
 	"bytes"
 	"encoding/binary"
-	"encoding/json"
 	"errors"
 	"log"
 	"net"
@@ -37,12 +36,18 @@ func getOrigDst(oob []byte, oobn int) (*net.UDPAddr, error) {
 				}
 
 			default:
-				return nil, errors.New("Unsupported network family.")
+				return nil, errors.New("unsupported network family")
 			}
 		}
 	}
 
-	return origDst, err
+	// The kernel attaches no IPv4 destination to IPv6 packets, which the
+	// server also receives when it listens on the wildcard address.
+	if origDst == nil {
+		return nil, errors.New("no original destination in the control messages")
+	}
+
+	return origDst, nil
 }
 
 func HandleUDPSession(src, dst *net.UDPAddr, buf []byte, length int, writer *RotWriter) {
@@ -57,12 +62,10 @@ func HandleUDPSession(src, dst *net.UDPAddr, buf []byte, length int, writer *Rot
 	log.Printf("UDP: Received: %s: %q (%d bytes)\n", session, buf[:length], length)
 
 	if writer != nil {
-		outputJson, err := json.Marshal(session)
-		if err == nil {
-			log.Printf("Wrote data: %s", session)
-			writer.Write(outputJson)
+		if err := writer.WriteSession(session); err != nil {
+			log.Printf("Failed to write data: %s: %s\n", session, err)
 		} else {
-			log.Printf("Failed to encode data as json: %s\n", err)
+			log.Printf("Wrote data: %s\n", session)
 		}
 	}
 }
@@ -80,13 +83,13 @@ func StartUDPServer(host string, port int, writer *RotWriter) {
 	if err != nil {
 		log.Fatalf("Failed to listen UDP socket: %s\n", err)
 	}
-	defer ln.Close()
+	defer func() { _ = ln.Close() }()
 
 	file, err := ln.File()
 	if err != nil {
 		log.Fatalf("Failed to get a file descriptor of the listener: %s", err)
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	fd := int(file.Fd())
 	if err := syscall.SetsockoptInt(fd, syscall.SOL_IP, syscall.IP_TRANSPARENT, 1); err != nil {

@@ -2,9 +2,10 @@ package tcppc
 
 import (
 	"fmt"
-	"github.com/jehiah/go-strftime"
 	"net"
 	"time"
+
+	"github.com/jehiah/go-strftime"
 )
 
 const (

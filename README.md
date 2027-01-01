@@ -1,5 +1,8 @@
 # tcppc
 
+[![Build and Release](https://github.com/md-irohas/tcppc-go/actions/workflows/release.yml/badge.svg)](https://github.com/md-irohas/tcppc-go/actions/workflows/release.yml)
+[![Tests](https://github.com/md-irohas/tcppc-go/actions/workflows/test.yml/badge.svg)](https://github.com/md-irohas/tcppc-go/actions/workflows/test.yml)
+
 `tcppc` is a simple honeypot program to capture TCP/TLS/UDP payloads. This
 program listens on the given IP address and the given port, establishes
 connections from external hosts, and continues to receive packets until the
@@ -25,17 +28,16 @@ See [release](https://github.com/md-irohas/tcppc-go/releases) page.
 
 ### Compile from source
 
-`tcppc` is written in Go. So, if you want to build its binary, you need to
-prepare the development environment for Go.
-
-If you are ready for building Go, type the following commands.
+To build a Linux binary, use Make and a Go version that meets the minimum
+specified in [go.mod](go.mod).
 
 ```sh
-$ go get github.com/md-irohas/tcppc-go
+$ git clone git@github.com:md-irohas/tcppc-go.git
+$ cd tcppc-go
+$ make build
 ```
 
-Note that the version of go compiler must be 1.11.0 or newer to enable timeout
-of connection.
+The build produces `dist/tcppc-go`.
 
 
 ## Usage
@@ -52,8 +54,6 @@ Usage of ./tcppc-go:
         hostname to listen on. (default "0.0.0.0")
   -K string
         TLS key file.
-  -L string
-        [deprecated] log file.
   -R uint
         maximum number of file descriptors (need root priviledge).
   -T int
@@ -348,9 +348,15 @@ The following shows the data example with some comments.
 You might be able to use `nc` or `socat` instead.
 
 
+## Links
+
+- Repository: https://github.com/md-irohas/tcppc-go
+- Issues: https://github.com/md-irohas/tcppc-go/issues
+
+
 ## License
 
-MIT License ([link](https://opensource.org/licenses/MIT)).
+[MIT License](LICENSE).
 
 
 ## Contact
