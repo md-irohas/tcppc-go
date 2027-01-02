@@ -55,6 +55,10 @@ func main() {
 	flag.Uint64Var(&a.MaxFdNum, "R", 0, "maximum number of file descriptors (need root priviledge).")
 	flag.StringVar(&a.X509Cert, "C", "", "TLS certificate file.")
 	flag.StringVar(&a.X509Key, "K", "", "TLS key file.")
+	flag.IntVar(&a.MaxSessionBytes, "max-session-bytes", 1<<20,
+		"maximum number of bytes per TCP/TLS session (0: no limit).")
+	flag.IntVar(&a.MaxSessionPayloads, "max-session-payloads", 1000,
+		"maximum number of payloads per TCP/TLS session (0: no limit).")
 	flag.Parse()
 
 	if showVersion {

@@ -28,9 +28,11 @@ func Run(config *Config, disableTCPServer, disableUDPServer bool) error {
 	}
 
 	if !disableTCPServer {
+		limits := Limits{MaxBytes: c.MaxSessionBytes, MaxPayloads: c.MaxSessionPayloads}
+
 		switch {
 		case c.X509Cert == "" && c.X509Key == "":
-			go StartTCPServer(c.Host, c.Port, writer, c.Timeout)
+			go StartTCPServer(c.Host, c.Port, writer, c.Timeout, limits)
 
 		case c.X509Cert != "" && c.X509Key != "":
 			cert, err := tls.LoadX509KeyPair(c.X509Cert, c.X509Key)
@@ -44,7 +46,7 @@ func Run(config *Config, disableTCPServer, disableUDPServer bool) error {
 				// the session ticket resets it, and the received data is lost.
 				SessionTicketsDisabled: true,
 			}
-			go StartTLSServer(c.Host, c.Port, tlsConfig, writer, c.Timeout)
+			go StartTLSServer(c.Host, c.Port, tlsConfig, writer, c.Timeout, limits)
 
 		default:
 			return errors.New("both TLS certificate and key files are required for TLS, and neither for TCP")

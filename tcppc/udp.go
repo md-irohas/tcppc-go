@@ -57,7 +57,8 @@ func HandleUDPSession(src, dst *net.UDPAddr, buf []byte, length int, writer *Rot
 	data := make([]byte, length)
 	copy(data, buf[:length])
 
-	session.AddPayload(data)
+	// UDP sessions have no limits, so this never fails.
+	_, _ = session.AddPayload(data)
 
 	log.Printf("UDP: Received: %s: %q (%d bytes)\n", session, buf[:length], length)
 

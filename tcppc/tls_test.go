@@ -42,7 +42,7 @@ func TestHandleTLSSession(t *testing.T) {
 	logged := captureLog(t)
 	client, server := tcpPair(t)
 	before := counter.count()
-	wait := start(t, func() { HandleTLSSession(tls.Server(server, newTLSConfig(t)), w, 10) })
+	wait := start(t, func() { HandleTLSSession(tls.Server(server, newTLSConfig(t)), w, 10, Limits{}) })
 
 	// The certificate is self-signed, and its verification is not under test.
 	tlsClient := tls.Client(client, &tls.Config{InsecureSkipVerify: true})
@@ -88,7 +88,7 @@ func TestHandleTLSSessionDataWithEOF(t *testing.T) {
 	if err := tlsClient.Close(); err != nil {
 		t.Fatal(err)
 	}
-	HandleTLSSession(tlsServer, w, 10)
+	HandleTLSSession(tlsServer, w, 10, Limits{})
 
 	checkPayloads(t, readSession(t, path).Payloads, []byte("hello"))
 }
@@ -97,7 +97,7 @@ func TestHandleTLSSessionHandshakeFailure(t *testing.T) {
 	w, path := newTestWriter(t)
 	logged := captureLog(t)
 	client, server := tcpPair(t)
-	wait := start(t, func() { HandleTLSSession(tls.Server(server, newTLSConfig(t)), w, 10) })
+	wait := start(t, func() { HandleTLSSession(tls.Server(server, newTLSConfig(t)), w, 10, Limits{}) })
 
 	if _, err := client.Write([]byte("GET / HTTP/1.1\r\n\r\n")); err != nil {
 		t.Fatal(err)
@@ -118,7 +118,7 @@ func TestHandleTLSSessionAborted(t *testing.T) {
 	if err := server.Close(); err != nil {
 		t.Fatal(err)
 	}
-	HandleTLSSession(tls.Server(server, newTLSConfig(t)), nil, 10)
+	HandleTLSSession(tls.Server(server, newTLSConfig(t)), nil, 10, Limits{})
 
 	checkEndLog(t, logged(), "Aborted: ")
 }
@@ -127,7 +127,7 @@ func TestHandleTLSSessionTimeout(t *testing.T) {
 	w, path := newTestWriter(t)
 	logged := captureLog(t)
 	client, server := tcpPair(t)
-	wait := start(t, func() { HandleTLSSession(tls.Server(server, newTLSConfig(t)), w, 1) })
+	wait := start(t, func() { HandleTLSSession(tls.Server(server, newTLSConfig(t)), w, 1, Limits{}) })
 
 	// The client never starts the handshake, so only the timeout can end it.
 	if _, err := client.Read(make([]byte, 1)); !errors.Is(err, io.EOF) {
@@ -137,4 +137,46 @@ func TestHandleTLSSessionTimeout(t *testing.T) {
 
 	checkPayloads(t, readSession(t, path).Payloads, nil)
 	checkEndLog(t, logged(), "Closed: ")
+}
+
+// TLS is used because each record is returned by its own Read, while TCP may
+// combine the writes into one payload.
+func TestHandleTLSSessionPayloadLimit(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		writes []string
+		want   string
+		flags  []string
+	}{
+		{"below the limit", []string{"a"}, "a", nil},
+		{"exactly the limit", []string{"a", "b"}, "ab", []string{flagTruncatedPayloads}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			w, path := newTestWriter(t)
+			client, server := tcpPair(t)
+			config := newTLSConfig(t)
+			// Unread session tickets would reset the connection on close.
+			config.SessionTicketsDisabled = true
+			wait := start(t, func() {
+				HandleTLSSession(tls.Server(server, config), w, 60, Limits{MaxPayloads: 2})
+			})
+
+			tlsClient := tls.Client(client, &tls.Config{InsecureSkipVerify: true})
+			for _, data := range tt.writes {
+				if _, err := tlsClient.Write([]byte(data)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tt.flags == nil {
+				if err := tlsClient.Close(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			wait()
+
+			session := readSession(t, path)
+			checkPayloads(t, session.Payloads, []byte(tt.want))
+			checkFlags(t, session, tt.flags...)
+		})
+	}
 }

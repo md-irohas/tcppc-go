@@ -9,6 +9,13 @@ port = 12345
 # timeout of TCP session in second.
 timeout = 60
 
+# maximum number of bytes per TCP/TLS session. if zero, there is no limit.
+maxSessionBytes = 1048576 # 1 MiB
+
+# maximum number of payloads per TCP/TLS session. a payload is the data returned
+# by one read. if zero, there is no limit.
+maxSessionPayloads = 1000
+
 # filename format of TCP session data.
 # format of date and time (e.g. %Y, %m ...) will be converted (see man
 # strftime)
