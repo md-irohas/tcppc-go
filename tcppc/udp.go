@@ -50,7 +50,9 @@ func getOrigDst(oob []byte, oobn int) (*net.UDPAddr, error) {
 	return origDst, nil
 }
 
-func HandleUDPSession(src, dst *net.UDPAddr, buf []byte, length int, writer *RotWriter) {
+// HandleUDPSession records a datagram. flags are the message flags returned by
+// ReadMsgUDP.
+func HandleUDPSession(src, dst *net.UDPAddr, buf []byte, length, flags int, writer *RotWriter) {
 	flow := NewUDPFlow(src, dst)
 	session := NewSession(flow)
 
@@ -61,6 +63,11 @@ func HandleUDPSession(src, dst *net.UDPAddr, buf []byte, length int, writer *Rot
 	_, _ = session.AddPayload(data)
 
 	log.Printf("UDP: Received: %s: %q (%d bytes)\n", session, buf[:length], length)
+
+	if flags&syscall.MSG_TRUNC != 0 {
+		session.Metadata.Flags = append(session.Metadata.Flags, flagTruncatedBytes)
+		log.Printf("UDP: datagram truncated: %s\n", session)
+	}
 
 	if writer != nil {
 		if err := writer.WriteSession(session); err != nil {
@@ -106,7 +113,7 @@ func StartUDPServer(host string, port int, writer *RotWriter) {
 		buf := make([]byte, 2048)
 		oob := make([]byte, 1024)
 
-		length, oobn, _, src, err := ln.ReadMsgUDP(buf, oob)
+		length, oobn, flags, src, err := ln.ReadMsgUDP(buf, oob)
 		if err != nil {
 			log.Printf("Failed to read UDP message: %s\n", err)
 			continue
@@ -118,6 +125,6 @@ func StartUDPServer(host string, port int, writer *RotWriter) {
 			continue
 		}
 
-		go HandleUDPSession(src, origDst, buf, length, writer)
+		go HandleUDPSession(src, origDst, buf, length, flags, writer)
 	}
 }

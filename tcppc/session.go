@@ -18,8 +18,9 @@ const (
 // release. Adding a flag does not require it.
 const formatVersion = 2
 
-// Flags of the session data. Both mean that the session was closed because it
-// reached a limit, so the record may not have all the data the peer sent.
+// Flags of the session data. Both mean that a TCP/TLS session was closed because
+// it reached a limit, so the record may not have all the data the peer sent.
+// flagTruncatedBytes also means that a UDP datagram exceeded the receive buffer.
 const (
 	flagTruncatedBytes    = "truncated_bytes"
 	flagTruncatedPayloads = "truncated_payloads"

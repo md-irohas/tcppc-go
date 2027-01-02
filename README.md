@@ -322,8 +322,9 @@ The following shows the data example with some comments.
     "version": 2,
 
     // Present only if a limit was reached, so some data may be missing.
-    //   truncated_bytes: the byte limit was reached.
-    //   truncated_payloads: the payload limit was reached.
+    //   truncated_bytes: the byte limit was reached (tcp/tls), or the packet
+    //                    exceeded 2048 bytes (udp).
+    //   truncated_payloads: the payload limit was reached (tcp/tls).
     "flags": ["truncated_bytes"]
   },
 
