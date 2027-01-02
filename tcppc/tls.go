@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-func HandleTLSSession(conn *tls.Conn, writer *RotWriter, timeout int) {
+func HandleTLSSession(conn *tls.Conn, writer *RotWriter, timeout int, limits Limits) {
 	defer func() { _ = conn.Close() }()
 	defer counter.dec()
 	counter.inc()
@@ -19,6 +19,7 @@ func HandleTLSSession(conn *tls.Conn, writer *RotWriter, timeout int) {
 
 	flow := NewTLSFlow(src, dst)
 	session := NewSession(flow)
+	session.limits = limits
 
 	log.Printf("TLS: Established: %s (#Sessions: %d)\n", session, counter.count())
 
@@ -38,9 +39,14 @@ func HandleTLSSession(conn *tls.Conn, writer *RotWriter, timeout int) {
 			data := make([]byte, length)
 			copy(data, buf[:length])
 
-			session.AddPayload(data)
+			_, limitErr := session.AddPayload(data)
 
 			log.Printf("TLS: Received: %s: %q (%d bytes)\n", session, buf[:length], length)
+
+			if limitErr != nil {
+				log.Printf("TLS: %s: %s\n", limitErr, session)
+				break
+			}
 		}
 
 		// Clients often reset the connection or leave it open until the timeout,
@@ -65,7 +71,7 @@ func HandleTLSSession(conn *tls.Conn, writer *RotWriter, timeout int) {
 	}
 }
 
-func StartTLSServer(host string, port int, config *tls.Config, writer *RotWriter, timeout int) {
+func StartTLSServer(host string, port int, config *tls.Config, writer *RotWriter, timeout int, limits Limits) {
 	log.Printf("Server Mode: TLS\n")
 	log.Printf("Listen: %s:%d\n", host, port)
 
@@ -101,6 +107,6 @@ func StartTLSServer(host string, port int, config *tls.Config, writer *RotWriter
 			log.Fatalf("Failed to accept a new connection: %s\n", err)
 		}
 
-		go HandleTLSSession(conn.(*tls.Conn), writer, timeout)
+		go HandleTLSSession(conn.(*tls.Conn), writer, timeout, limits)
 	}
 }

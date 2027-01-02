@@ -21,7 +21,7 @@ func TestHandleTCPSession(t *testing.T) {
 			logged := captureLog(t)
 			client, server := tcpPair(t)
 			before := counter.count()
-			wait := start(t, func() { HandleTCPSession(server, w, 10) })
+			wait := start(t, func() { HandleTCPSession(server, w, 10, Limits{}) })
 
 			if _, err := client.Write(data); err != nil {
 				t.Fatal(err)
@@ -45,7 +45,7 @@ func TestHandleTCPSession(t *testing.T) {
 func TestHandleTCPSessionReset(t *testing.T) {
 	logged := captureLog(t)
 	client, server := tcpPair(t)
-	wait := start(t, func() { HandleTCPSession(server, nil, 10) })
+	wait := start(t, func() { HandleTCPSession(server, nil, 10, Limits{}) })
 
 	// Closing with zero linger sends RST instead of FIN.
 	if err := client.SetLinger(0); err != nil {
@@ -67,7 +67,7 @@ func TestHandleTCPSessionAborted(t *testing.T) {
 	if err := server.Close(); err != nil {
 		t.Fatal(err)
 	}
-	HandleTCPSession(server, nil, 10)
+	HandleTCPSession(server, nil, 10, Limits{})
 
 	checkEndLog(t, logged(), "Aborted: ")
 }
@@ -76,7 +76,7 @@ func TestHandleTCPSessionTimeout(t *testing.T) {
 	w, path := newTestWriter(t)
 	logged := captureLog(t)
 	client, server := tcpPair(t)
-	wait := start(t, func() { HandleTCPSession(server, w, 1) })
+	wait := start(t, func() { HandleTCPSession(server, w, 1, Limits{}) })
 
 	if _, err := client.Write([]byte("hello")); err != nil {
 		t.Fatal(err)
@@ -94,7 +94,7 @@ func TestHandleTCPSessionTimeout(t *testing.T) {
 
 func TestHandleTCPSessionWithoutWriter(t *testing.T) {
 	client, server := tcpPair(t)
-	wait := start(t, func() { HandleTCPSession(server, nil, 10) })
+	wait := start(t, func() { HandleTCPSession(server, nil, 10, Limits{}) })
 
 	if _, err := client.Write([]byte("hello")); err != nil {
 		t.Fatal(err)
@@ -127,5 +127,38 @@ func TestListenTCP(t *testing.T) {
 
 	if proto != syscall.IPPROTO_TCP {
 		t.Errorf("got protocol %d, want %d (TCP)", proto, syscall.IPPROTO_TCP)
+	}
+}
+
+func TestHandleTCPSessionByteLimit(t *testing.T) {
+	for _, tt := range []struct {
+		name, data, want string
+		flags            []string
+	}{
+		{"below the limit", "012345678", "012345678", nil},
+		{"exactly the limit", "0123456789", "0123456789", []string{flagTruncatedBytes}},
+		{"over the limit", "0123456789abc", "0123456789", []string{flagTruncatedBytes}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			w, path := newTestWriter(t)
+			client, server := tcpPair(t)
+			// The timeout is longer than the test waits, so the handler returns
+			// only if the client closes or the limit is reached.
+			wait := start(t, func() { HandleTCPSession(server, w, 60, Limits{MaxBytes: 10}) })
+
+			if _, err := client.Write([]byte(tt.data)); err != nil {
+				t.Fatal(err)
+			}
+			if tt.flags == nil {
+				if err := client.Close(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			wait()
+
+			session := readSession(t, path)
+			checkPayloads(t, session.Payloads, []byte(tt.want))
+			checkFlags(t, session, tt.flags...)
+		})
 	}
 }

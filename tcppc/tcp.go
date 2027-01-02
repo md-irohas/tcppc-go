@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-func HandleTCPSession(conn *net.TCPConn, writer *RotWriter, timeout int) {
+func HandleTCPSession(conn *net.TCPConn, writer *RotWriter, timeout int, limits Limits) {
 	defer func() { _ = conn.Close() }()
 	defer counter.dec()
 	counter.inc()
@@ -19,6 +19,7 @@ func HandleTCPSession(conn *net.TCPConn, writer *RotWriter, timeout int) {
 
 	flow := NewTCPFlow(src, dst)
 	session := NewSession(flow)
+	session.limits = limits
 
 	log.Printf("TCP: Established: %s (#Sessions: %d)\n", session, counter.count())
 
@@ -38,9 +39,14 @@ func HandleTCPSession(conn *net.TCPConn, writer *RotWriter, timeout int) {
 			data := make([]byte, length)
 			copy(data, buf[:length])
 
-			session.AddPayload(data)
+			_, limitErr := session.AddPayload(data)
 
 			log.Printf("TCP: Received: %s: %q (%d bytes)\n", session, buf[:length], length)
+
+			if limitErr != nil {
+				log.Printf("TCP: %s: %s\n", limitErr, session)
+				break
+			}
 		}
 
 		// Clients often reset the connection or leave it open until the timeout,
@@ -79,7 +85,7 @@ func listenTCP(addr *net.TCPAddr) (*net.TCPListener, error) {
 	return ln.(*net.TCPListener), nil
 }
 
-func StartTCPServer(host string, port int, writer *RotWriter, timeout int) {
+func StartTCPServer(host string, port int, writer *RotWriter, timeout int, limits Limits) {
 	log.Printf("Server Mode: TCP\n")
 	log.Printf("Listen: %s:%d\n", host, port)
 
@@ -113,6 +119,6 @@ func StartTCPServer(host string, port int, writer *RotWriter, timeout int) {
 			log.Fatalf("Failed to accept a new connection: %s\n", err)
 		}
 
-		go HandleTCPSession(conn, writer, timeout)
+		go HandleTCPSession(conn, writer, timeout, limits)
 	}
 }

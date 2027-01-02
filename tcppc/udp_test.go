@@ -1,6 +1,7 @@
 package tcppc
 
 import (
+	"bytes"
 	"encoding/binary"
 	"net"
 	"syscall"
@@ -124,7 +125,7 @@ func TestHandleUDPSession(t *testing.T) {
 	dst := &net.UDPAddr{IP: net.IPv4(198, 51, 100, 2), Port: 53}
 
 	// Only the first length bytes of the buffer belong to the packet.
-	HandleUDPSession(src, dst, []byte("hello-garbage"), 5, w)
+	HandleUDPSession(src, dst, []byte("hello-garbage"), 5, 0, w)
 
 	session := readSession(t, path)
 	checkFlow(t, session.Flow, "udp", src, dst)
@@ -134,7 +135,56 @@ func TestHandleUDPSession(t *testing.T) {
 	}
 }
 
+// The flags come from the kernel, so a real socket is used.
+func TestHandleUDPSessionTruncated(t *testing.T) {
+	const bufSize = 2048
+
+	for _, tt := range []struct {
+		name  string
+		size  int
+		flags []string
+	}{
+		{"same size as the buffer", bufSize, nil},
+		{"larger than the buffer", bufSize + 1, []string{flagTruncatedBytes}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			w, path := newTestWriter(t)
+			server, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = server.Close() }()
+			dst := server.LocalAddr().(*net.UDPAddr)
+
+			client, err := net.DialUDP("udp", nil, dst)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = client.Close() }()
+
+			data := bytes.Repeat([]byte("a"), tt.size)
+			if _, err := client.Write(data); err != nil {
+				t.Fatal(err)
+			}
+
+			if err := server.SetDeadline(time.Now().Add(testTimeout)); err != nil {
+				t.Fatal(err)
+			}
+			buf := make([]byte, bufSize)
+			length, _, flags, src, err := server.ReadMsgUDP(buf, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			HandleUDPSession(src, dst, buf, length, flags, w)
+
+			session := readSession(t, path)
+			checkPayloads(t, session.Payloads, data[:bufSize])
+			checkFlags(t, session, tt.flags...)
+		})
+	}
+}
+
 func TestHandleUDPSessionWithoutWriter(t *testing.T) {
 	addr := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 53}
-	HandleUDPSession(addr, addr, []byte("hello"), 5, nil)
+	HandleUDPSession(addr, addr, []byte("hello"), 5, 0, nil)
 }

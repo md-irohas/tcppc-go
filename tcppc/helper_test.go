@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -136,6 +137,14 @@ func checkFlow(t *testing.T, got *Flow, proto string, src, dst net.Addr) {
 	gotDst := (&net.TCPAddr{IP: got.Dst, Port: got.Dport}).String()
 	if got.Proto != proto || gotSrc != src.String() || gotDst != dst.String() {
 		t.Errorf("got flow %s, want %s %s <-> %s", got, proto, src, dst)
+	}
+}
+
+func checkFlags(t *testing.T, session *Session, want ...string) {
+	t.Helper()
+
+	if got := session.Metadata.Flags; !slices.Equal(got, want) {
+		t.Errorf("got flags %q, want %q", got, want)
 	}
 }
 

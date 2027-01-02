@@ -64,6 +64,10 @@ Usage of ./tcppc-go:
         disable TCP/TLS server.
   -disable-udp-server
         disable UDP server.
+  -max-session-bytes int
+        maximum number of bytes per TCP/TLS session (0: no limit). (default 1048576)
+  -max-session-payloads int
+        maximum number of payloads per TCP/TLS session (0: no limit). (default 1000)
   -offset int
         rotation interval offset [sec].
   -p int
@@ -158,6 +162,9 @@ Note that data in payloads are encoded in base64.
 
 $ jq . log/tcppc-20180418.jsonl
 {
+  "_tcppc": {
+    "version": 2
+  },
   "timestamp": "2018-04-18T09:51:34.689896842+09:00",
   "flow": {
     "proto": "tcp",
@@ -201,6 +208,9 @@ The results of session data are the following (formatted by `jq` command).
 ```sh
 $ jq . log/tcppc-20180418.jsonl
 {
+  "_tcppc": {
+    "version": 2
+  },
   "timestamp": "2018-04-18T10:06:08.104667676+09:00",
   "flow": {
     "proto": "tls",
@@ -306,9 +316,21 @@ The following shows the data example with some comments.
 
 ```
 {
+  // Information about the record itself.
+  "_tcppc": {
+    // Version of this data format. Records without "_tcppc" are version 1.
+    "version": 2,
+
+    // Present only if a limit was reached, so some data may be missing.
+    //   truncated_bytes: the byte limit was reached (tcp/tls), or the packet
+    //                    exceeded 2048 bytes (udp).
+    //   truncated_payloads: the payload limit was reached (tcp/tls).
+    "flags": ["truncated_bytes"]
+  },
+
   // Time when the session is accepted.
   // i.e.
-  //   tcp/tls: time when the handshake is finished.
+  //   tcp/tls: time when the connection is accepted.
   //   udp: time when the UDP packet is received.
   "timestamp": "2018-04-18T11:06:09.419437117+09:00",
 

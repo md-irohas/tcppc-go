@@ -35,6 +35,10 @@ type TcppcConfig struct {
 	MaxFdNum    uint64         `toml:"maxFdNum"`
 	X509Cert    string         `toml:"x509Cert" validate:"required_with=X509Key"`
 	X509Key     string         `toml:"x509Key" validate:"required_with=X509Cert"`
+
+	// Limits for each TCP/TLS session. Zero means no limit.
+	MaxSessionBytes    int `toml:"maxSessionBytes" validate:"gte=0"`
+	MaxSessionPayloads int `toml:"maxSessionPayloads" validate:"gte=0"`
 }
 
 // CheckAndFormat checks the values and sets Location.
@@ -76,6 +80,8 @@ func (c *Config) PrintToLog() {
 	log.Printf("  - maxFdNum: %d\n", t.MaxFdNum)
 	log.Printf("  - x509Cert: %s\n", t.X509Cert)
 	log.Printf("  - x509Key: %s\n", t.X509Key)
+	log.Printf("  - maxSessionBytes: %d\n", t.MaxSessionBytes)
+	log.Printf("  - maxSessionPayloads: %d\n", t.MaxSessionPayloads)
 	log.Printf("======================\n")
 }
 

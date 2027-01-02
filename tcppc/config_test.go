@@ -55,6 +55,8 @@ func TestConfigCheckAndFormatError(t *testing.T) {
 		{"port too large", func(c *TcppcConfig) { c.Port = 65536 }, "'port'"},
 		{"no timeout", func(c *TcppcConfig) { c.Timeout = 0 }, "'timeout'"},
 		{"negative interval", func(c *TcppcConfig) { c.RotInt = -1 }, "'rotInt'"},
+		{"negative byte limit", func(c *TcppcConfig) { c.MaxSessionBytes = -1 }, "'maxSessionBytes'"},
+		{"negative payload limit", func(c *TcppcConfig) { c.MaxSessionPayloads = -1 }, "'maxSessionPayloads'"},
 		{"only certificate", func(c *TcppcConfig) { c.X509Cert = "cert.pem" }, "'x509Key'"},
 		{"only key", func(c *TcppcConfig) { c.X509Key = "key.pem" }, "'x509Cert'"},
 		{"empty timezone", func(c *TcppcConfig) { c.Timezone = "" }, "'timezone'"},
@@ -82,9 +84,11 @@ rotOffset = 4
 maxFdNum = 5
 x509Cert = "cert.pem"
 x509Key = "key.pem"
+maxSessionBytes = 6
+maxSessionPayloads = 7
 `)
 	want := Config{path, TcppcConfig{
-		"192.0.2.1", 1, 2, "session.jsonl", 3, 4, "UTC", time.UTC, 5, "cert.pem", "key.pem",
+		"192.0.2.1", 1, 2, "session.jsonl", 3, 4, "UTC", time.UTC, 5, "cert.pem", "key.pem", 6, 7,
 	}}
 
 	got, err := LoadConfig(path)
