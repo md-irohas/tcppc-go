@@ -77,3 +77,20 @@ jobs:
     - name: Test with go test
       run: |
         make test
+
+  e2e:
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Set up Go
+      uses: actions/setup-go@v7
+      with:
+        go-version: "1.27.x"
+
+    - name: Test through TPROXY
+      run: |
+        make test-e2e
